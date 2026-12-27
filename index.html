@@ -9,6 +9,9 @@
 <meta name="apple-mobile-web-app-title" content="Plansze">
 <meta name="theme-color" content="#0a0d12">
 <title>Plansze Instagram</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <style>
 :root{
   --bg:#0a0d12;--panel:#0d1117;--card:#12161c;--seg:#161a21;--btn:#262b35;--btnh:#323846;
@@ -2170,6 +2173,7 @@ async function start() {
   if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
 }
 start();
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(() => {});
 
 </script>
 </body>
