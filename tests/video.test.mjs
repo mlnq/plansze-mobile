@@ -300,4 +300,110 @@ export default {
     assert.ok(r.rs >= 2, "brak klatki po przewinięciu: readyState " + r.rs);
     near(r.t, 0.95, 1.05, "currentTime");
   },
+
+  // ---------------------------------------------------------------- drobne poprawki
+  async export_draw_throttled(page, { importFixture }) {
+    const vid = await importFixture(page);
+    const n = await page.evaluate(async (vid) => {
+      const b = newBoard("full"); setPhoto(b, 0, vid); b.dur = 2;
+      S.boards = [b]; S.sel = 0; renderAll();
+      let calls = 0;
+      const orig = drawBoard;
+      drawBoard = function (...a) { if (a[0].canvas.width === 1080) calls++; return orig.apply(this, a); };
+      exportWhich = "all";
+      await runExport();
+      drawBoard = orig;
+      return calls;
+    }, vid);
+    near(n, 40, 75, "klatki rysowane w 2 s");
+  },
+
+  async export_empty_recording_fails(page, { importFixture }) {
+    const vid = await importFixture(page);
+    const r = await page.evaluate(async (vid) => {
+      window.MediaRecorder = class {
+        static isTypeSupported() { return true; }
+        start() {}
+        stop() { setTimeout(() => this.onstop && this.onstop(), 0); }
+      };
+      const b = newBoard("full"); setPhoto(b, 0, vid); b.dur = 1;
+      S.boards = [b]; S.sel = 0;
+      exportWhich = "all"; lastResults = [];
+      await runExport();
+      return { n: lastResults.length, toast: $("#toast").textContent };
+    }, vid);
+    assert.equal(r.n, 0, "pusty film pokazany jako gotowy");
+    assert.match(r.toast, /Nie udało się zapisać filmu/);
+  },
+
+  async export_webm_warns(page, { importFixture }) {
+    const vid = await importFixture(page);
+    const r = await page.evaluate(async (vid) => {
+      const orig = MediaRecorder.isTypeSupported;
+      MediaRecorder.isTypeSupported = (t) => t.startsWith("video/webm") && orig.call(MediaRecorder, t);
+      const b = newBoard("full"); setPhoto(b, 0, vid); b.dur = 1;
+      S.boards = [b]; S.sel = 0;
+      exportWhich = "all";
+      await runExport();
+      return { names: lastResults.map((x) => x.name), toast: $("#toast").textContent };
+    }, vid);
+    assert.match(r.names[0], /\.webm$/);
+    assert.match(r.toast, /WebM/);
+  },
+
+  async reset_session_drops_videos(page, { importFixture }) {
+    const vid = await importFixture(page);
+    await placeOn(page, vid);
+    await wait(800);
+    const n = await page.evaluate(() => { resetSession(); return vidCache.size; });
+    assert.equal(n, 0);
+  },
+
+  async trim_slider_shows_clamped(page, { importFixture }) {
+    const vid = await importFixture(page);
+    await placeOn(page, vid);
+    const r = await page.evaluate((vid) => {
+      cur().trim = { [vid]: { a: 0, b: 2 } };
+      openTrim(vid);
+      const row = [...document.querySelectorAll("#sheetBody .row")].find((x) => x.textContent.startsWith("Od"));
+      const inp = row.querySelector("input");
+      inp.value = "3.5";
+      inp.dispatchEvent(new Event("input", { bubbles: true }));
+      return { shown: row.querySelector(".v").textContent, a: trimOf(cur(), vid).a };
+    }, vid);
+    assert.equal(r.a, 1.7);
+    assert.equal(r.shown, "1.7");
+  },
+
+  async auto_off_rounds_up(page, { importFixture }) {
+    const vid = await importFixture(page);
+    await placeOn(page, vid);
+    const d = await page.evaluate((vid) => {
+      cur().trim = { [vid]: { a: 0, b: 2.4 } };
+      openSheet("board", "Plansza", []); renderBoardSheet();
+      const row = [...document.querySelectorAll("#sheetBody .row")].find((x) => x.textContent.includes("Auto"));
+      row.querySelector("button, input, .sw, [role=switch]").click();
+      return cur().dur;
+    }, vid);
+    assert.equal(d, 3);
+  },
+
+  async video_wording(page, { importFixture }) {
+    const vid = await importFixture(page);
+    const r = await page.evaluate(async (vid) => {
+      ui.libSel = new Set([vid]);
+      const p = removeSelected();
+      await new Promise((res) => setTimeout(res, 50));
+      const dlg = $("#dlg").textContent;
+      [...document.querySelectorAll("#dlg button")].find((b) => b.textContent === "Anuluj").click();
+      await p;
+      const b = newBoard("full"); setPhoto(b, 0, vid); b.dur = 1;
+      S.boards = [b]; S.sel = 0; exportWhich = "all";
+      await runExport();
+      return { dlg, results: $("#sheetBody").textContent };
+    }, vid);
+    assert.match(r.dlg, /film/);
+    assert.ok(!/zdjęcie zniknie/.test(r.dlg), "dialog mówi o zdjęciu");
+    assert.ok(!/przytrzymać palec/.test(r.results), "podpowiedź o przytrzymaniu przy filmie");
+  },
 };

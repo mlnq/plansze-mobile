@@ -770,6 +770,12 @@ function loadImg(src) {
 }
 const dims = (im) => [im.videoWidth || im.naturalWidth || im.width, im.videoHeight || im.naturalHeight || im.height];
 const isVideo = (id) => S.kinds[id] === "video";
+// odmiana rzeczownika wg zawartości: same filmy, same zdjęcia albo mieszanka
+function mediaWord(ids, photo, video, mixed) {
+  const v = ids.filter(isVideo).length;
+  const f = v === ids.length ? video : v ? mixed : photo;
+  return `${ids.length} ${pl(ids.length, ...f)}`;
+}
 const fmtDur = (t) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, "0")}`;
 
 function scaled(im, maxSide, type = "image/jpeg", q = 0.9) {
@@ -1841,7 +1847,7 @@ async function onFiles(files) {
 }
 async function removeSelected() {
   const ids = [...ui.libSel];
-  if (!(await ask("Usunąć z biblioteki?", `${ids.length} ${pl(ids.length, "zdjęcie zniknie", "zdjęcia znikną", "zdjęć zniknie")} z biblioteki i ze wszystkich plansz.`, "Usuń", true))) return;
+  if (!(await ask("Usunąć z biblioteki?", `${mediaWord(ids, ["zdjęcie zniknie", "zdjęcia znikną", "zdjęć zniknie"], ["film zniknie", "filmy znikną", "filmów zniknie"], ["plik zniknie", "pliki znikną", "plików zniknie"])} z biblioteki i ze wszystkich plansz.`, "Usuń", true))) return;
   const set = new Set(ids);
   change(() => {
     S.library = S.library.filter((p) => !set.has(p));
@@ -1879,8 +1885,8 @@ function openTrim(id) {
   openSheet("trim", "Przytnij film", [
     h("p", { class: "hint", style: "margin-top:0" }, S.names[id] || ""),
     h("div", { class: "card" },
-      sliderRow("Od", t0.a.toFixed(1), 0, dur.toFixed(1), (n) => { const t = setT((t) => { t.a = Math.min(n, t.b - TRIM_MIN); }); seek(t.a); }, 0.1),
-      sliderRow("Do", t0.b.toFixed(1), 0, dur.toFixed(1), (n) => { const t = setT((t) => { t.b = Math.max(n, t.a + TRIM_MIN); }); seek(Math.max(t.a, t.b - 0.5)); }, 0.1)),
+      sliderRow("Od", t0.a.toFixed(1), 0, dur.toFixed(1), (n) => { const t = setT((t) => { t.a = Math.min(n, t.b - TRIM_MIN); }); seek(t.a); return t.a.toFixed(1); }, 0.1),
+      sliderRow("Do", t0.b.toFixed(1), 0, dur.toFixed(1), (n) => { const t = setT((t) => { t.b = Math.max(n, t.a + TRIM_MIN); }); seek(Math.max(t.a, t.b - 0.5)); return t.b.toFixed(1); }, 0.1)),
     len,
     h("div", { class: "btns", style: "margin-top:10px" },
       h("button", { onclick: () => { change(() => { const b2 = cur(); if (b2.trim) delete b2.trim[id]; }); openTrim(id); } }, "Cały film")),
@@ -1892,8 +1898,8 @@ function durationSection(b) {
   return [
     h("div", { class: "sec" }, "Długość filmu"),
     h("div", { class: "card" },
-      switchRow(`Auto – najdłuższy fragment`, auto, () => change(() => { b.dur = auto ? Math.round(boardDuration(b)) : null; })),
-      sliderRow("Sekundy", Math.round(boardDuration(b)), MIN_DUR, MAX_DUR, (n) => (b.dur = n))),
+      switchRow(`Auto – najdłuższy fragment`, auto, () => change(() => { b.dur = auto ? Math.ceil(boardDuration(b)) : null; })),
+      sliderRow("Sekundy", Math.ceil(boardDuration(b)), MIN_DUR, MAX_DUR, (n) => (b.dur = n))),
     h("p", { class: "hint" }, "Krótsze filmy zapętlają się do końca planszy. Instagram przyjmuje do 60 s."),
   ];
 }
@@ -1905,7 +1911,7 @@ function sliderRow(label, value, min, max, onInput, step = 1) {
   const peek = (on) => $("#sheet").classList.toggle("peek", on);
   const inp = h("input", { type: "range", min, max, step, value,
     onpointerdown: () => peek(true), onpointerup: () => peek(false), onpointercancel: () => peek(false), ontouchend: () => peek(false),
-    oninput: (e) => { if (!live) { pushUndo(); live = true; } v.textContent = e.target.value; onInput(+e.target.value); syncSpread(cur()); drawPreview(); },
+    oninput: (e) => { if (!live) { pushUndo(); live = true; } const shown = onInput(+e.target.value); v.textContent = typeof shown === "string" ? shown : e.target.value; syncSpread(cur()); drawPreview(); },
     onchange: () => { live = false; peek(false); scheduleSave(); renderAll(); } });
   return h("div", { class: "row" }, h("span", { class: "l" }, label), inp, v);
 }
@@ -1996,6 +2002,7 @@ function resetSession() {
   ui.selKey = null; ui.swap = null; ui.libSel = new Set();
   for (const u of thumbURL.values()) URL.revokeObjectURL(u);
   thumbURL.clear(); thumbImg.clear(); midCache.clear(); blurCache.clear();
+  for (const id of [...vidCache.keys()]) dropVideo(id);
   updateUndoBtn();
 }
 async function restorePhotos() {
@@ -2005,7 +2012,7 @@ async function restorePhotos() {
     const set = new Set(lost);
     S.library = S.library.filter((p) => !set.has(p));
     for (const b of S.boards) { b.photos = b.photos.map((p) => (set.has(p) ? null : p)); while (b.photos.length && b.photos.at(-1) == null) b.photos.pop(); }
-    toast(`${lost.length} ${pl(lost.length, "zdjęcie zniknęło", "zdjęcia zniknęły", "zdjęć zniknęło")} z pamięci przeglądarki – dodaj je ponownie.`, true);
+    toast(`${mediaWord(lost, ["zdjęcie zniknęło", "zdjęcia zniknęły", "zdjęć zniknęło"], ["film zniknął", "filmy zniknęły", "filmów zniknęło"], ["plik zniknął", "pliki zniknęły", "plików zniknęło"])} z pamięci przeglądarki – dodaj je ponownie.`, true);
   }
 }
 async function readState(id) {
@@ -2223,7 +2230,8 @@ async function recordBoard(b, onProgress) {
     const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 });
     const chunks = [];
     rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
-    const stopped = new Promise((res) => { rec.onstop = res; });
+    const stopped = new Promise((res, rej) => { rec.onstop = res; rec.onerror = () => rej(new Error("Nie udało się zapisać filmu.")); });
+    stopped.catch(() => {});
     try { await Promise.all([...vids.values()].map((v) => v.play())); }
     catch (e) {
       if (e && e.name === "NotAllowedError") throw new Error("Telefon zablokował odtwarzanie filmu – wyłącz tryb niskiego zużycia energii i spróbuj ponownie.");
@@ -2232,6 +2240,7 @@ async function recordBoard(b, onProgress) {
     try { lock = navigator.wakeLock ? await navigator.wakeLock.request("screen") : null; } catch (e) { lock = null; }
     rec.start(1000);
     const t0 = performance.now();
+    let lastDraw = t0;
     await new Promise((res, rej) => {
       onHide = () => { if (document.hidden) { onHide = null; rej(new Error("Eksport filmu przerwany – nie wychodź z aplikacji i nie blokuj ekranu podczas zapisu.")); } };
       document.addEventListener("visibilitychange", hideH);
@@ -2242,7 +2251,8 @@ async function recordBoard(b, onProgress) {
           const t = trimOf(b, id);
           if (v.ended || v.currentTime >= t.b - 0.03) { v.currentTime = t.a; if (v.paused) v.play().catch(() => {}); }
         }
-        draw();
+        const now = performance.now();
+        if (now - lastDraw >= 1000 / 30 - 2) { lastDraw = now; draw(); }   // captureStream(30) i tak bierze 30 kl./s
         onProgress(Math.min(1, el / D), D);
         if (el >= D) { onHide = null; res(); } else requestAnimationFrame(tick);
       };
@@ -2250,6 +2260,7 @@ async function recordBoard(b, onProgress) {
     }).catch(async (e) => { rec.stop(); await stopped; throw e; });
     rec.stop();
     await stopped;
+    if (!chunks.length) throw new Error("Nie udało się zapisać filmu.");
     return new Blob(chunks, { type: mime.split(";")[0] });
   } finally {
     onHide = null;
@@ -2297,7 +2308,9 @@ async function runExport() {
   }
   busy(false);
   exporting = false; syncPreviewVideos();
-  if (errs.size) toast("Eksport się nie udał: " + [...errs].join(" "), true);
+  const notes = errs.size ? ["Eksport się nie udał: " + [...errs].join(" ")] : [];
+  if (out.some((r) => /webm/.test(r.blob.type))) notes.push("Film zapisany jako WebM – ta przeglądarka nie umie MP4, a Instagram może go nie przyjąć. Spróbuj w Safari albo Chrome.");
+  if (notes.length) toast(notes.join(" "), true);
   if (!out.length) return;
   for (const r of lastResults) URL.revokeObjectURL(r.url);
   lastResults = out;
@@ -2310,7 +2323,9 @@ function showResults() {
     h("div", { class: "btns", style: "margin-bottom:12px" },
       canShare ? h("button", { class: "grad", onclick: () => shareFiles(files) }, "Udostępnij / zapisz w Zdjęciach") : null,
       h("button", { class: canShare ? "" : "primary", onclick: () => saveAll() }, lastResults.length > 1 ? "Pobierz wszystkie" : "Pobierz")),
-    h("p", { class: "hint", style: "margin-top:0" }, "Możesz też przytrzymać palec na planszy i wybrać „Zapisz w Zdjęciach” / „Pobierz obraz”."),
+    h("p", { class: "hint", style: "margin-top:0" }, lastResults.some((r) => /^video\//.test(r.blob.type))
+      ? "Filmy zapiszesz przyciskiem „Zapisz” przy każdym pliku albo „Udostępnij” → „Zapisz wideo”."
+      : "Możesz też przytrzymać palec na planszy i wybrać „Zapisz w Zdjęciach” / „Pobierz obraz”."),
     h("div", { class: "results" }, lastResults.map((r, i) => h("figure", {},
       /^video\//.test(r.blob.type) ? h("video", { src: r.url, controls: true, muted: true, playsinline: true, loop: true }) : h("img", { src: r.url, alt: r.name }),
       h("figcaption", {}, h("span", {}, r.name), h("button", { onclick: () => saveOne(i) }, "Zapisz"))))),

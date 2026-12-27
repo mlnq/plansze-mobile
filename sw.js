@@ -1,7 +1,7 @@
 // Service worker: aplikacja działa offline.
 // Strona – najpierw sieć (żeby od razu łapać nowe wersje), przy braku sieci kopia z cache.
 // Ikony, manifest i dekoder HEIC z CDN – najpierw cache.
-const CACHE = "plansze-v2";
+const CACHE = "plansze-v3";
 const CORE = ["./", "index.html", "manifest.webmanifest",
   "icons/icon-192.png", "icons/icon-512.png", "icons/icon-maskable-512.png", "icons/apple-touch-icon.png"];
 const HEIF = "https://cdn.jsdelivr.net/npm/libheif-js@1.23.5/libheif-wasm/libheif-bundle.js";
