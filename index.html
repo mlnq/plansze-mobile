@@ -96,6 +96,7 @@ nav#tabs button:active{color:var(--text)}
 .ph img{width:100%;height:100%;object-fit:cover;display:block}
 .ph .u{position:absolute;left:3px;bottom:3px;display:flex;gap:2px;flex-wrap:wrap}
 .ph .u i{font-style:normal;background:rgba(0,0,0,.28);color:rgba(255,255,255,.92);font-size:10px;font-weight:600;border-radius:7px;padding:0 4px;line-height:13px;border:1px solid rgba(255,255,255,.75);text-shadow:0 0 2px rgba(0,0,0,.6)}
+.ph .vbadge{position:absolute;right:4px;bottom:4px;background:rgba(0,0,0,.6);color:#fff;font-size:10px;font-weight:700;border-radius:7px;padding:1px 5px;line-height:13px}
 .ph.sel::after{content:"✓";position:absolute;right:4px;top:4px;width:22px;height:22px;border-radius:11px;background:var(--blue);display:grid;place-items:center;font-size:13px;font-weight:700;border:2px solid #fff}
 .ph.sel img{opacity:.7}
 .addph{aspect-ratio:1;border:1.5px dashed var(--line2);background:transparent;display:grid;place-items:center;color:var(--mute);font-size:13px;text-align:center;padding:4px;border-radius:4px}
@@ -654,7 +655,7 @@ function warnStorage() {
 // ---------------------------------------------------------------- stan
 const DEFAULT_STATE = () => ({
   v: 1, fmt: 0, custom: false, cw: 1080, ch: 1080, bg: "#ffffff", blur: 40, cols: "Auto", mfill: 9,
-  name: "Instagram", boards: ["grid9", "masonry", "split65"].map(newBoard), sel: 0, library: [], sizes: {}, names: {},
+  name: "Instagram", boards: ["grid9", "masonry", "split65"].map(newBoard), sel: 0, library: [], sizes: {}, names: {}, kinds: {}, vdur: {},
 });
 let S = DEFAULT_STATE();
 const undoStack = [], redoStack = [];
@@ -767,7 +768,9 @@ function loadImg(src) {
     im.src = src;
   });
 }
-const dims = (im) => [im.naturalWidth || im.width, im.naturalHeight || im.height];
+const dims = (im) => [im.videoWidth || im.naturalWidth || im.width, im.videoHeight || im.naturalHeight || im.height];
+const isVideo = (id) => S.kinds[id] === "video";
+const fmtDur = (t) => `${Math.floor(t / 60)}:${String(Math.round(t % 60)).padStart(2, "0")}`;
 
 function scaled(im, maxSide, type = "image/jpeg", q = 0.9) {
   const [w, h0] = dims(im);
@@ -815,6 +818,30 @@ function previewImg(id, needPx) {
   const t = thumbImg.get(id);
   if (t && needPx <= 380) return t;
   return midImg(id) || t || null;
+}
+
+// ---------------------------------------------------------------- filmy
+const VIDEO_RE = /\.(mp4|mov|m4v|webm)$/i;
+const isVideoFile = (f) => /^video\//.test(f.type) || VIDEO_RE.test(f.name);
+// otwiera film i przewija na klatkę-plakat; el do skalowania przez scaled()
+function videoPoster(f) {
+  return new Promise((res, rej) => {
+    const v = document.createElement("video");
+    const url = URL.createObjectURL(f);
+    const fail = (msg) => { clearTimeout(timer); v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); rej(new Error(msg)); };
+    const timer = setTimeout(() => fail("Nie udało się odczytać filmu"), 15000);
+    v.muted = true; v.playsInline = true; v.preload = "auto";
+    v.onerror = () => fail("Nie udało się odczytać filmu");
+    v.onloadedmetadata = () => {
+      if (!v.videoWidth || !isFinite(v.duration)) return fail("Nie udało się odczytać filmu");
+      v.currentTime = Math.min(0.5, v.duration / 2);
+    };
+    v.onseeked = () => {
+      clearTimeout(timer);
+      res({ el: v, w: v.videoWidth, h: v.videoHeight, dur: v.duration, done: () => { v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); } });
+    };
+    v.src = url;
+  });
 }
 
 // ---------------------------------------------------------------- HEIC / HEIF (zdjęcia z iPhone'a)
@@ -871,14 +898,32 @@ async function heicToJpeg(f) {
 }
 
 async function importFiles(files, place) {
-  files = [...files].filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|hif|gif|bmp|avif)$/i.test(f.name) || !f.type);
+  files = [...files].filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|hif|gif|bmp|avif)$/i.test(f.name) || isVideoFile(f) || !f.type);
   if (!files.length) return [];
   const ids = [];
   let bad = 0, heicErr = null;
-  busy(true, "Wczytywanie zdjęć…");
+  busy(true, "Wczytywanie zdjęć i filmów…");
   for (let i = 0; i < files.length; i++) {
     let f = files[i];
-    busyProgress(i / files.length, `Zdjęcie ${i + 1} z ${files.length}`);
+    busyProgress(i / files.length, `Plik ${i + 1} z ${files.length}`);
+    if (isVideoFile(f)) {
+      try {
+        const v = await videoPoster(f);
+        try {
+          const [mid, thumb] = [await scaled(v.el, 1400, "image/jpeg", 0.88), await scaled(v.el, 320, "image/jpeg", 0.8)];
+          const id = uid();
+          await blobPut(id, { orig: f, mid, thumb, w: v.w, h: v.h, video: true, dur: v.dur });
+          S.sizes[id] = [v.w, v.h];
+          S.names[id] = f.name;
+          S.kinds[id] = "video";
+          S.vdur[id] = v.dur;
+          ids.push(id);
+          await ensureThumb(id);
+        } finally { v.done(); }
+      } catch (e) { bad++; }
+      await sleep(0);
+      continue;
+    }
     let url = URL.createObjectURL(f);
     try {
       let im;
@@ -1652,11 +1697,12 @@ function renderLibrary() {
   const pick = ui.pick, u = usageMap();
   const multi = pick && !(pick.slot && pick.replace);
   const tiles = [h("label", { class: "addph" }, h("span", { html: "＋<br>Dodaj<br>z telefonu" }),
-    h("input", { type: "file", accept: "image/*,.heic,.heif,.hif", multiple: true, onchange: (e) => onFiles(e.target.files) }))];
+    h("input", { type: "file", accept: "image/*,video/*,.heic,.heif,.hif,.mov", multiple: true, onchange: (e) => onFiles(e.target.files) }))];
   for (const id of S.library) {
     const used = u[id] ? [...u[id]].sort((a, z) => a - z) : [];
     tiles.push(h("button", { class: "ph" + (ui.libSel.has(id) ? " sel" : ""), onclick: () => onLibTap(id) },
       h("img", { src: thumbURL.get(id) || "", alt: "", loading: "lazy" }),
+      isVideo(id) ? h("span", { class: "vbadge" }, "▶ " + fmtDur(S.vdur[id] || 0)) : null,
       used.length ? h("span", { class: "u" }, used.slice(0, 4).map((n) => h("i", {}, n))) : null));
   }
   const n = ui.libSel.size;
@@ -1709,7 +1755,7 @@ async function onFiles(files) {
   let res = null;
   const ids = await importFiles(files, pick ? (ids) => { res = putMany(cur(), ids, pick.slot || null); } : null);
   if (pick && res) { reportMany(...res); closeSheet(); }
-  else if (ids.length) { toast(`Dodano ${ids.length} ${pl(ids.length, "zdjęcie", "zdjęcia", "zdjęć")}.`); renderLibrary(); }
+  else if (ids.length) { toast(ids.some(isVideo) ? `Dodano ${ids.length} ${pl(ids.length, "plik", "pliki", "plików")}.` : `Dodano ${ids.length} ${pl(ids.length, "zdjęcie", "zdjęcia", "zdjęć")}.`); renderLibrary(); }
 }
 async function removeSelected() {
   const ids = [...ui.libSel];
