@@ -813,8 +813,71 @@ function midImg(id) {
   return null;
 }
 
+// filmy w podglądzie: jeden element <video> na film, grają tylko te z bieżącej planszy
+const vidCache = new Map();    // id -> HTMLVideoElement
+const VID_MAX = 8;
+let vidRaf = 0;
+function videoEl(id) {
+  let v = vidCache.get(id);
+  if (!v) {
+    v = document.createElement("video");
+    v.muted = true; v.playsInline = true; v.preload = "auto"; v.loop = false;
+    vidCache.set(id, v);
+    blobGet(id).then((rec) => {
+      if (!rec || vidCache.get(id) !== v) return;
+      v.onloadeddata = () => { v.ready = true; drawPreview(); };   // od tej chwili rysujemy film, także w trakcie przewijania
+      v.src = URL.createObjectURL(rec.orig);
+      syncPreviewVideos();
+    });
+    return null;
+  }
+  return v.ready ? v : null;
+}
+function dropVideo(id) {
+  const v = vidCache.get(id);
+  if (!v) return;
+  vidCache.delete(id);
+  v.pause();
+  if (v.src) URL.revokeObjectURL(v.src);
+  v.removeAttribute("src"); v.load();
+}
+const trimOf = (b, id) => (b.trim && b.trim[id]) || { a: 0, b: S.vdur[id] || 0 };
+const boardVideos = (b) => [...new Set(safeSlots(b).filter((x) => x.path && isVideo(x.path)).map((x) => x.path))];
+function syncPreviewVideos() {
+  const want = new Set(document.hidden ? [] : boardVideos(cur()));
+  for (const [id, v] of vidCache) if (!want.has(id)) { v.pause(); if (vidCache.size > VID_MAX) dropVideo(id); }
+  for (const id of want) {
+    videoEl(id);
+    const v = vidCache.get(id);
+    if (!v.src || !v.paused) continue;
+    const t = trimOf(cur(), id);
+    if (v.currentTime < t.a || v.currentTime >= t.b - 0.03) v.currentTime = t.a;
+    v.play().catch(() => {});
+  }
+  if (want.size && !vidRaf) vidRaf = requestAnimationFrame(videoTick);
+}
+// pętla podglądu: pilnuje przyciętego fragmentu i odświeża płótno
+function videoTick() {
+  vidRaf = 0;
+  const b = cur(), ids = document.hidden ? [] : boardVideos(b);
+  if (!ids.length) return;
+  for (const id of ids) {
+    const v = vidCache.get(id);
+    if (!v || !v.src) continue;
+    const t = trimOf(b, id);
+    if (v.ended || v.currentTime >= t.b - 0.03 || v.currentTime < t.a - 0.05) {
+      v.currentTime = t.a;
+      if (v.paused) v.play().catch(() => {});
+    }
+  }
+  drawPreview();
+  vidRaf = requestAnimationFrame(videoTick);
+}
+document.addEventListener("visibilitychange", syncPreviewVideos);
+
 // obraz do podglądu: miniatura dla małych okienek, średni dla dużych
 function previewImg(id, needPx) {
+  if (isVideo(id)) return videoEl(id) || thumbImg.get(id) || null;
   const t = thumbImg.get(id);
   if (t && needPx <= 380) return t;
   return midImg(id) || t || null;
@@ -1120,7 +1183,7 @@ function drawBoard(ctx, board, ox, oy, s, opts) {
       const img = opts.getImg(Sl.path, Math.max(w, hh) * Sl.z);
       if (img) {
         if (Sl.t === "blur") {
-          const t = blurredTile(img, Sl.path, w, hh, Sl, S.blur * s, opts.preview);
+          const t = blurredTile(img, Sl.path, w, hh, Sl, S.blur * s, opts.preview && !(img instanceof HTMLVideoElement));
           ctx.drawImage(t, x, y, w, hh);
         } else {
           const [iw, ih] = dims(img);
@@ -1129,6 +1192,14 @@ function drawBoard(ctx, board, ox, oy, s, opts) {
           ctx.drawImage(img, sx, sy, sw, sh, x, y, w, hh);
         }
       } else { ctx.fillStyle = "#2a2f38"; ctx.fillRect(x, y, w, hh); }
+      if (big && isVideo(Sl.path)) {                    // znaczek filmu
+        const d = opts.dpr || 1;
+        ctx.fillStyle = "rgba(0,0,0,.55)";
+        roundRectPath(ctx, x + 6 * d, y + 6 * d, 24 * d, 20 * d, 10 * d); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.font = `700 ${10 * d}px -apple-system,sans-serif`;
+        ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText("▶", x + 18 * d, y + 16 * d);
+      }
       if (big && Sl.z > 1.001) {
         const d = opts.dpr || 1, txt = Sl.z.toFixed(1) + "×";
         ctx.font = `700 ${11 * d}px -apple-system,sans-serif`;
@@ -1550,6 +1621,7 @@ const svg = (k) => `<svg viewBox="0 0 24 24">${ICON[k]}</svg>`;
 function renderAll() {
   renderHeader();
   drawPreview();
+  syncPreviewVideos();
   renderBar();
   renderStrip();
   if (openSheetName === "photos") renderLibrary();

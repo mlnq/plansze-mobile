@@ -1,5 +1,12 @@
 import assert from "node:assert/strict";
 
+const wait = (ms) => new Promise((r) => setTimeout(r, ms));
+// wstawia film na bieżącą planszę o danym szablonie (okienko 0)
+const placeOn = (page, id, tpl = "full") => page.evaluate((id, tpl) => {
+  S.boards[S.sel] = newBoard(tpl);
+  setPhoto(cur(), 0, id);
+  renderAll();
+}, id, tpl);
 const near = (v, lo, hi, what) => assert.ok(v >= lo && v <= hi, `${what} = ${v}, oczekiwano ${lo}…${hi}`);
 
 export default {
@@ -39,5 +46,38 @@ export default {
     const r = await page.evaluate((id) => ({ has: S.library.includes(id), kind: S.kinds[id] }), id);
     assert.ok(r.has, "film zniknął z biblioteki");
     assert.equal(r.kind, "video");
+  },
+
+  // ---------------------------------------------------------------- Task 2: podgląd
+  async preview_plays(page, { importFixture }) {
+    const id = await importFixture(page);
+    await placeOn(page, id);
+    await wait(1500);
+    assert.equal(await page.evaluate((id) => { const v = videoEl(id); return !!v && v.paused; }, id), false, "film nie gra");
+    const a = await page.evaluate(() => cv.toDataURL());
+    await wait(500);
+    const b = await page.evaluate(() => cv.toDataURL());
+    assert.notEqual(a, b, "podgląd się nie zmienia");
+  },
+
+  async preview_loops_in_trim(page, { importFixture }) {
+    const id = await importFixture(page);
+    await placeOn(page, id);
+    await page.evaluate((id) => { cur().trim = { [id]: { a: 1, b: 1.5 } }; renderAll(); }, id);
+    await wait(800);
+    for (let i = 0; i < 20; i++) {
+      const t = await page.evaluate((id) => videoEl(id).currentTime, id);
+      near(t, 0.9, 1.6, "currentTime");
+      await wait(100);
+    }
+  },
+
+  async preview_stops_other_board(page, { importFixture }) {
+    const id = await importFixture(page);
+    await placeOn(page, id);
+    await wait(1000);
+    await page.evaluate(() => { S.boards.push(newBoard("blank")); selectBoard(S.boards.length - 1); });
+    await wait(300);
+    assert.equal(await page.evaluate((id) => videoEl(id).paused, id), true, "film gra na innej planszy");
   },
 };
