@@ -1,0 +1,2176 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Plansze">
+<meta name="theme-color" content="#0a0d12">
+<title>Plansze Instagram</title>
+<style>
+:root{
+  --bg:#0a0d12;--panel:#0d1117;--card:#12161c;--seg:#161a21;--btn:#262b35;--btnh:#323846;
+  --line:#1f232b;--line2:#2a303a;--text:#f5f5f5;--mute:#8a8f98;--dim:#6b7078;
+  --blue:#0095f6;--red:#ff5a6a;--green:#2fa84f;--gold:#ffcc00;--pink:#ff3b6b;
+  --grad:linear-gradient(45deg,#feda75,#fa7e1e,#d62976,#962fbf,#4f5bd5);
+  --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--text);
+  font:15px/1.35 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,sans-serif;
+  overscroll-behavior:none;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;border:0;background:var(--btn);border-radius:12px;padding:10px 14px;cursor:pointer}
+button:active{background:var(--btnh)}
+button:disabled{opacity:.4}
+button.primary{background:var(--blue);color:#fff;font-weight:600}
+button.danger{color:var(--red)}
+button.ghost{background:transparent}
+button.grad{background:var(--grad);color:#fff;font-weight:700}
+#app{display:flex;flex-direction:column;height:100dvh;padding-top:var(--st)}
+header{display:flex;align-items:center;gap:8px;padding:8px 12px;min-height:52px}
+header .t{flex:1;min-width:0}
+header .t b{display:block;font-size:17px}
+header .t small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.icon{width:40px;height:40px;padding:0;display:grid;place-items:center;border-radius:12px;font-size:18px}
+.icon svg{width:22px;height:22px;stroke:currentColor;fill:none;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+#stage{flex:1;min-height:0;position:relative;touch-action:none}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
+#bar{display:flex;align-items:center;gap:6px;padding:6px 12px;min-height:52px;overflow-x:auto;scrollbar-width:none}
+#bar::-webkit-scrollbar{display:none}
+#bar button{white-space:nowrap;padding:8px 12px;font-size:14px}
+#bar .nav{margin-left:auto;display:flex;align-items:center;gap:4px;color:var(--mute);font-size:13px;flex-shrink:0}
+#bar .nav button{width:34px;height:34px;padding:0;font-size:18px}
+#strip{display:flex;gap:10px;padding:8px 12px 10px;overflow-x:auto;border-top:1px solid var(--line);scrollbar-width:none;min-height:96px;align-items:flex-start}
+#strip::-webkit-scrollbar{display:none}
+.tile{flex:0 0 auto;position:relative;border-radius:8px;padding:0;background:none}
+.tile canvas{display:block;border-radius:6px;border:2px solid transparent}
+.tile.on canvas{border-color:var(--blue)}
+.tile .n{position:absolute;left:4px;top:4px;background:rgba(0,0,0,.6);font-size:11px;font-weight:700;border-radius:8px;padding:1px 6px}
+.tile .sp{position:absolute;right:4px;top:4px;background:var(--pink);font-size:10px;font-weight:700;border-radius:8px;padding:1px 5px}
+.tile.add{width:56px;height:74px;display:grid;place-items:center;border:1.5px dashed var(--line2);color:var(--mute);font-size:26px;background:transparent}
+nav#tabs{display:flex;border-top:1px solid var(--line);padding-bottom:var(--sb);background:var(--panel)}
+nav#tabs button{flex:1;background:none;border-radius:0;padding:8px 2px 9px;display:flex;flex-direction:column;align-items:center;gap:3px;font-size:11px;color:var(--mute)}
+nav#tabs button svg{width:24px;height:24px;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+nav#tabs button:active{color:var(--text)}
+/* arkusze */
+.scrim{position:fixed;inset:0;background:rgba(0,0,0,.5);z-index:20;display:none}
+.scrim.on{display:block;background:transparent}
+.sheet{position:fixed;left:0;right:0;bottom:0;z-index:21;background:var(--panel);border-radius:18px 18px 0 0;
+  max-height:72dvh;display:flex;flex-direction:column;transform:translateY(105%);transition:transform .22s ease;
+  padding-bottom:var(--sb);border-top:1px solid var(--line2)}
+.sheet.on{transform:none}
+.sheet .hd{display:flex;align-items:center;gap:8px;padding:12px 14px 8px}
+.sheet .hd b{flex:1;font-size:17px}
+.sheet .hd::before{content:"";position:absolute;left:50%;top:6px;width:36px;height:4px;margin-left:-18px;border-radius:2px;background:var(--line2)}
+.sheet .bd{overflow-y:auto;padding:4px 14px 16px;-webkit-overflow-scrolling:touch}
+.sec{color:var(--mute);font-size:12px;font-weight:600;text-transform:uppercase;letter-spacing:.04em;margin:16px 0 8px}
+.card{background:var(--card);border-radius:14px;padding:4px 12px}
+.row{display:flex;align-items:center;gap:10px;min-height:48px;border-bottom:1px solid var(--line)}
+.row:last-child{border-bottom:0}
+.row .l{flex:1}
+.row input[type=range]{flex:1.4;accent-color:var(--blue)}
+.row .v{width:46px;text-align:right;color:var(--mute);font-variant-numeric:tabular-nums;font-size:14px}
+.row input[type=number],.row input[type=text]{width:96px;background:var(--btn);border:0;border-radius:10px;color:var(--text);padding:8px;font:inherit;text-align:right}
+.btns{display:flex;flex-wrap:wrap;gap:8px}
+.btns button{flex:1 1 auto}
+.sw{width:50px;height:30px;border-radius:15px;background:var(--btn);position:relative;padding:0;flex-shrink:0}
+.sw::after{content:"";position:absolute;left:3px;top:3px;width:24px;height:24px;border-radius:12px;background:#fff;transition:left .15s}
+.sw.on{background:var(--green)}
+.sw.on::after{left:23px}
+.tgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.tpl{background:none;padding:0;display:flex;flex-direction:column;align-items:center;gap:4px;font-size:11px;color:var(--mute)}
+.tpl canvas{width:100%;border-radius:6px;border:2px solid transparent;background:var(--card)}
+.tpl.on canvas{border-color:var(--blue)}
+.tpl.on{color:var(--text)}
+.fgrid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.fmt{padding:10px 6px;border-radius:12px;background:var(--card);border:2px solid transparent;text-align:center}
+.fmt.on{border-color:var(--blue)}
+.fmt b{display:block;font-size:14px}.fmt small{color:var(--mute);font-size:11px}
+.lib{display:grid;grid-template-columns:repeat(4,1fr);gap:4px}
+.ph{position:relative;aspect-ratio:1;padding:0;border-radius:4px;overflow:hidden;background:var(--card)}
+.ph img{width:100%;height:100%;object-fit:cover;display:block}
+.ph .u{position:absolute;left:3px;bottom:3px;display:flex;gap:2px;flex-wrap:wrap}
+.ph .u i{font-style:normal;background:rgba(0,0,0,.28);color:rgba(255,255,255,.92);font-size:10px;font-weight:600;border-radius:7px;padding:0 4px;line-height:13px;border:1px solid rgba(255,255,255,.75);text-shadow:0 0 2px rgba(0,0,0,.6)}
+.ph.sel::after{content:"✓";position:absolute;right:4px;top:4px;width:22px;height:22px;border-radius:11px;background:var(--blue);display:grid;place-items:center;font-size:13px;font-weight:700;border:2px solid #fff}
+.ph.sel img{opacity:.7}
+.addph{aspect-ratio:1;border:1.5px dashed var(--line2);background:transparent;display:grid;place-items:center;color:var(--mute);font-size:13px;text-align:center;padding:4px;border-radius:4px}
+.empty{color:var(--mute);text-align:center;padding:24px 10px}
+.colors{display:flex;gap:8px;flex-wrap:wrap;padding:8px 0}
+.col{width:34px;height:34px;border-radius:17px;padding:0;border:2px solid var(--line2)}
+.col.on{border-color:var(--blue);box-shadow:0 0 0 2px var(--panel) inset}
+.results{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.results figure{margin:0}
+.results img{width:100%;border-radius:6px;display:block;-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
+.results figcaption{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);margin-top:4px}
+.results figcaption span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.results figcaption button{padding:5px 10px;font-size:12px}
+.hint{color:var(--mute);font-size:13px;margin:10px 0}
+/* okienka dialogowe */
+#dlg{position:fixed;inset:0;z-index:40;display:none;place-items:center;background:rgba(0,0,0,.55);padding:24px}
+#dlg.on{display:grid}
+#dlg .box{background:var(--card);border-radius:16px;padding:18px;width:min(360px,100%);border:1px solid var(--line2)}
+#dlg h3{margin:0 0 6px;font-size:17px}
+#dlg p{margin:0 0 14px;color:var(--mute)}
+#dlg input{width:100%;background:var(--btn);border:0;border-radius:10px;color:var(--text);padding:10px;font:inherit;margin-bottom:14px}
+#dlg .btns{justify-content:flex-end}
+#dlg .btns button{flex:0 0 auto}
+#busy{position:fixed;inset:0;z-index:50;display:none;place-items:center;background:rgba(0,0,0,.6)}
+#busy.on{display:grid}
+#busy .box{background:var(--card);border-radius:16px;padding:18px 20px;width:min(320px,86vw);text-align:center}
+#busy .pb{height:6px;border-radius:3px;background:var(--btn);overflow:hidden;margin-top:12px}
+#busy .pb i{display:block;height:100%;width:0;background:var(--grad);transition:width .15s}
+#toast{position:fixed;left:50%;top:calc(var(--st) + 58px);transform:translateX(-50%);z-index:60;background:rgba(30,34,42,.96);
+  color:var(--text);padding:10px 14px;border-radius:12px;font-size:13px;max-width:90vw;text-align:center;opacity:0;pointer-events:none;transition:opacity .2s;border:1px solid var(--line2)}
+#toast.on{opacity:1}
+#toast.warn{color:#f0a13a}
+input[type=file]{display:none}
+@media (min-width:700px){.sheet{left:50%;width:560px;margin-left:-280px}.lib{grid-template-columns:repeat(6,1fr)}.tgrid{grid-template-columns:repeat(6,1fr)}}
+
+/* przezroczyste arkusze – pod spodem widać podgląd planszy */
+.sheet{background:rgba(13,17,23,.48);-webkit-backdrop-filter:blur(2px);backdrop-filter:blur(2px);
+  text-shadow:0 1px 2px rgba(0,0,0,.85);transition:transform .22s ease,background .15s}
+.sheet .card,.sheet .fmt{background:rgba(18,22,28,.55)}
+.sheet button:not(.primary):not(.grad):not(.sw):not(.col):not(.tpl):not(.ph):not(.fmt){background:rgba(38,43,53,.72)}
+.sheet .tpl canvas{background:rgba(18,22,28,.6)}
+.sheet .sec,.sheet .hint,.sheet .row .v{color:#c3c8d0}
+/* podczas przesuwania suwaka arkusz prawie znika */
+.sheet.peek{background:rgba(13,17,23,.08);-webkit-backdrop-filter:none;backdrop-filter:none}
+.sheet.peek .card,.sheet.peek .fmt{background:transparent}
+.sheet.peek .row{border-bottom-color:transparent}
+.sheet.peek button{opacity:.25}
+
+/* zdjęcia poza układem */
+#bar .warnchip{background:rgba(240,161,58,.16);color:#f0a13a;font-weight:600;border:1px solid rgba(240,161,58,.45)}
+.tile .hid{position:absolute;right:4px;bottom:4px;min-width:18px;height:18px;border-radius:9px;background:#f0a13a;color:#111;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 4px;box-shadow:0 0 0 2px var(--bg)}
+#toast.act{pointer-events:auto;display:flex;align-items:center;gap:10px;text-align:left;padding:8px 8px 8px 14px}
+#toast button{background:var(--blue);color:#fff;font-weight:600;padding:7px 12px;font-size:13px;border-radius:9px;flex-shrink:0}
+#dlg .menu .mi{display:flex;flex-direction:column;align-items:flex-start;width:100%;margin-top:8px;text-align:left;padding:11px 14px}
+#dlg .menu .mi small{color:var(--mute);font-size:12px;margin-top:2px}
+#toast.act:not(.on){pointer-events:none}
+
+/* projekty */
+#projBtn{background:none;padding:2px 4px;border-radius:10px;text-align:left;flex:1;min-width:0}
+#projBtn b{display:flex;align-items:center;gap:4px;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#projBtn b::after{content:"▾";font-size:12px;color:var(--mute)}
+#projBtn small{display:block;color:var(--mute);font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.plist{display:flex;flex-direction:column;gap:8px}
+.prow{display:flex;align-items:center;gap:6px;background:rgba(18,22,28,.55);border-radius:14px;padding:6px;border:2px solid transparent}
+.prow.on{border-color:var(--blue)}
+.sheet .prow .pmain{flex:1;min-width:0;display:flex;align-items:center;gap:12px;background:none;padding:4px;text-align:left}
+.prow img,.prow .noimg{width:48px;height:64px;object-fit:cover;border-radius:6px;flex-shrink:0;background:var(--btn);display:grid;place-items:center;color:var(--dim);font-size:22px}
+.pinfo{min-width:0;display:flex;flex-direction:column;gap:2px}
+.pinfo b{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:flex;align-items:center;gap:6px}
+.pinfo small{color:#c3c8d0;font-size:12px}
+.pinfo .open{font-style:normal;font-size:10px;font-weight:700;background:var(--blue);color:#fff;border-radius:7px;padding:1px 6px;text-shadow:none}
+.sheet .prow .pmore{background:transparent;font-size:22px;color:var(--mute)}
+
+</style>
+</head>
+<body>
+<div id="app">
+  <header>
+    <button id="undo" class="icon ghost" aria-label="Cofnij" disabled></button>
+    <button id="projBtn" class="t"><b id="projName">Plansze</b><small id="subtitle"></small></button>
+    <button id="exportBtn" class="grad">Eksport</button>
+  </header>
+  <div id="stage"><canvas id="cv"></canvas></div>
+  <div id="bar"></div>
+  <div id="strip"></div>
+  <nav id="tabs"></nav>
+</div>
+<div id="scrim" class="scrim"></div>
+<div id="sheet" class="sheet" role="dialog">
+  <div class="hd"><b id="sheetTitle"></b><span id="sheetRight"></span><button id="sheetClose" class="icon" aria-label="Zamknij">✕</button></div>
+  <div class="bd" id="sheetBody"></div>
+</div>
+<div id="dlg"></div>
+<div id="busy"><div class="box"><b id="busyText"></b><div id="busySub" class="hint" style="margin:6px 0 0"></div><div class="pb"><i id="busyBar"></i></div></div></div>
+<div id="toast"></div>
+<script>
+// ---------------------------------------------------------------------------
+// Geometria szablonów – port 1:1 z plansze_instagram_qt.py
+// ---------------------------------------------------------------------------
+const FORMATS = [
+  ["3:4", "nowy format IG", 1080, 1440],
+  ["4:5", "klasyczny pionowy", 1080, 1350],
+  ["1:1", "kwadrat", 1080, 1080],
+  ["1,91:1", "poziomy", 1080, 566],
+  ["9:16", "rolka / relacja", 1080, 1920],
+];
+
+// klucz, nazwa, ile zdjęć, odstęp, margines, krótka nazwa
+const TEMPLATES = [
+  ["grid9", "9 pionowych (siatka 3×3)", "9", 8, 0, "9 pionowych"],
+  ["masonry", "Masonry (kolaż)", "dowolnie", 6, 0, "Masonry"],
+  ["rows", "Rzędy – kolaż pod poziome kadry", "dowolnie", 6, 0, "Rzędy"],
+  ["full", "Pełne zdjęcie", "1", 0, 0, "Pełne"],
+  ["frame", "Zdjęcie w ramce (kwadrat)", "1", 0, 90, "Ramka"],
+  ["split50", "2 w pionie 50/50", "2", 0, 0, "50 / 50"],
+  ["split65", "2 w pionie 65/35", "2", 6, 0, "65 / 35"],
+  ["stripes3", "3 pasy", "3", 0, 0, "3 pasy"],
+  ["stripes4", "4 pasy", "4", 0, 0, "4 pasy"],
+  ["grid4", "Siatka 2×2", "4", 16, 80, "2 × 2"],
+  ["blur", "Rozmyte tło + zdjęcie", "1–2", 0, 90, "Rozmyte tło"],
+  ["pop", "Zdjęcie na zdjęciu", "2", 0, 160, "Na zdjęciu"],
+  ["diag", "Zdjęcia po przekątnej ↗", "3", 0, 90, "Przekątna ↗"],
+  ["diag2", "Zdjęcia po przekątnej ↘", "3", 0, 90, "Przekątna ↘"],
+  ["stagger6", "Mozaika 6 – zdjęcia schodkami", "6", 12, 40, "Mozaika 6"],
+  ["stagger5", "Mozaika 5 – poziome zdjęcie w środku", "5", 12, 40, "Mozaika 5"],
+  ["wide169", "16:9 w zaokrąglonym prostokącie", "1", 0, 40, "16:9 zaokr."],
+  ["pano", "Panorama – jedno zdjęcie (rozciągnij na 2–3 plansze)", "1", 0, 0, "Panorama"],
+  ["band3", "Pas 3 zdjęć (rozciągnij na 2 plansze)", "3", 10, 140, "Pas 3"],
+  ["stripes5", "5 pasów", "5", 0, 0, "5 pasów"],
+  ["blank", "Pusta plansza", "0", 0, 0, "Pusta"],
+];
+const TPL = {};
+for (const [k, l, n, g, m, s] of TEMPLATES) TPL[k] = { label: l, n, gap: g, margin: m, short: s };
+const DEFAULT_RADIUS = { wide169: 40 };
+const FREE_TPL = new Set(["masonry", "rows"]);
+const MASONRY_DEMO = [[3, 4], [4, 3], [4, 5], [3, 4]];
+const ROWS_DEMO = [[3, 2], [3, 2], [2, 3], [16, 9], [3, 2], [3, 2], [2, 3]];
+const BLUR_OVER = 1.12;
+const MAX_ZOOM = 5.0;
+
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+// Python round(): do najbliższej, remisy do parzystej
+function pyRound(x) {
+  const r = Math.round(x);
+  if (Math.abs(x % 1) === 0.5 && r % 2 !== 0) return r - 1;
+  return r;
+}
+
+function autoCols(n) { return n <= 1 ? 1 : n <= 4 ? 2 : n <= 12 ? 3 : 4; }
+
+function masonry(sizes, W, H, cols, gap, margin, assign) {
+  cols = Math.max(1, Math.min(cols, sizes.length));
+  const colW = (W - 2 * margin - (cols - 1) * gap) / cols;
+  const avail = H - 2 * margin;
+  if (colW <= 0 || avail <= 0) throw new Error("Za duże marginesy/odstępy");
+  const heights = new Array(cols).fill(0);
+  const columns = Array.from({ length: cols }, () => []);
+  sizes.forEach(([w, h], i) => {
+    const a = assign && i < assign.length ? assign[i] : null;
+    const c = Number.isInteger(a) && a >= 0 && a < cols ? a : heights.indexOf(Math.min(...heights));
+    const ch = colW * h / w;
+    columns[c].push([i, ch]);
+    heights[c] += ch + gap;
+  });
+  const cells = new Array(sizes.length).fill(null);
+  columns.forEach((col, j) => {
+    if (!col.length) return;
+    const room = avail - gap * (col.length - 1);
+    if (room <= 0) throw new Error("Za dużo zdjęć w kolumnie");
+    const f = room / col.reduce((s, x) => s + x[1], 0);
+    const x = margin + j * (colW + gap);
+    let y = margin;
+    for (let [i, ch] of col) {
+      ch *= f;
+      cells[i] = [pyRound(x), pyRound(y), pyRound(x + colW), pyRound(y + ch)];
+      y += ch + gap;
+    }
+  });
+  return cells;
+}
+
+function mulberry32(a) {
+  return function () {
+    a |= 0; a = (a + 0x6D2B79F5) | 0;
+    let t = Math.imul(a ^ (a >>> 15), 1 | a);
+    t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t;
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function masonryOptions(sizes, cols) {
+  const n = sizes.length;
+  cols = Math.max(1, Math.min(cols, n));
+  const hs = sizes.map(([w, h]) => h / w);
+  const heights = new Array(cols).fill(0), base = [];
+  for (const x of hs) {
+    const c = heights.indexOf(Math.min(...heights));
+    base.push(c);
+    heights[c] += x;
+  }
+  const score = (a) => {
+    const tot = new Array(cols).fill(0);
+    a.forEach((c, i) => (tot[c] += hs[i]));
+    const mean = tot.reduce((s, t) => s + t, 0) / cols;
+    return tot.reduce((s, t) => s + (t - mean) ** 2, 0) / mean ** 2;
+  };
+  const canon = (a) => {
+    const x = a.join(","), y = a.map((c) => cols - 1 - c).join(",");
+    return x < y ? x : y;
+  };
+  const seen = new Set([canon(base)]), cands = [];
+  const consider = (a) => {
+    if (new Set(a).size < cols) return;
+    const k = canon(a);
+    if (seen.has(k)) return;
+    seen.add(k);
+    cands.push([score(a), a.slice()]);
+  };
+  if (cols ** n <= 20000) {
+    const a = new Array(n).fill(0);
+    const total = cols ** n;
+    for (let t = 0; t < total; t++) {
+      let v = t;
+      for (let i = n - 1; i >= 0; i--) { a[i] = v % cols; v = Math.floor(v / cols); }
+      consider(a);
+    }
+  } else {
+    const rnd = mulberry32(n * 31 + cols);
+    for (let t = 0; t < 6000; t++) consider(Array.from({ length: n }, () => Math.floor(rnd() * cols)));
+  }
+  cands.sort((p, q) => p[0] - q[0] || (p[1].join(",") < q[1].join(",") ? -1 : 1));
+  const best = Math.min(score(base), ...(cands.length ? [cands[0][0]] : []));
+  const good = cands.filter(([s]) => s <= best + 0.12).slice(0, 12).map(([, a]) => a);
+  return [base, ...good];
+}
+
+function rowsLayout(sizes, W, H, gap, margin, variant = 0) {
+  const Wa = W - 2 * margin, Ha = H - 2 * margin;
+  if (Wa <= 0 || Ha <= 0) throw new Error("Za duże marginesy/odstępy");
+  const a = sizes.map(([w, h]) => w / h);
+  const n = a.length;
+  const pre = [0];
+  for (const x of a) pre.push(pre[pre.length - 1] + x);
+  const rowH = (i, j) => {
+    const room = Wa - gap * (j - i - 1);
+    return room > 0 ? room / (pre[j] - pre[i]) : null;
+  };
+  let best = null;
+  const options = [];
+  for (let k = 1; k <= n; k++) {
+    const target = (Ha - gap * (k - 1)) / k;
+    if (target <= 0) break;
+    const INF = Infinity;
+    const cost = Array.from({ length: n + 1 }, () => new Array(k + 1).fill(INF));
+    const cut = Array.from({ length: n + 1 }, () => new Array(k + 1).fill(0));
+    cost[0][0] = 0;
+    for (let r = 1; r <= k; r++)
+      for (let j = r; j <= n; j++)
+        for (let i = r - 1; i < j; i++) {
+          if (cost[i][r - 1] === INF) continue;
+          const h = rowH(i, j);
+          if (h === null) continue;
+          const c = cost[i][r - 1] + Math.log(h / target) ** 2;
+          if (c < cost[j][r]) { cost[j][r] = c; cut[j][r] = i; }
+        }
+    if (cost[n][k] === INF) continue;
+    const rows = [];
+    let j = n;
+    for (let r = k; r > 0; r--) { const i = cut[j][r]; rows.unshift([i, j]); j = i; }
+    const hs = rows.map(([i, j]) => rowH(i, j));
+    const f = (Ha - gap * (k - 1)) / hs.reduce((s, x) => s + x, 0);
+    const score = Math.log(f) ** 2 + cost[n][k] / k;
+    options.push([score, rows, hs, f]);
+    if (best === null || score < best[0]) best = [score, rows, hs, f];
+  }
+  if (variant && options.length) {
+    const scored = (rows) => {
+      const k = rows.length;
+      const target = (Ha - gap * (k - 1)) / k;
+      const hs = rows.map(([i, j]) => rowH(i, j));
+      if (target <= 0 || !hs.every((h) => h)) return null;
+      const f = (Ha - gap * (k - 1)) / hs.reduce((s, x) => s + x, 0);
+      return [Math.log(f) ** 2 + hs.reduce((s, h) => s + Math.log(h / target) ** 2, 0) / k, rows, hs, f];
+    };
+    const keyOf = (rows) => JSON.stringify(rows);
+    const pool = new Map(options.map((o) => [keyOf(o[1]), o]));
+    for (const o of options) {
+      const rows = o[1];
+      for (let r = 0; r < rows.length - 1; r++)
+        for (const dlt of [-1, 1]) {
+          const c = rows[r][1] + dlt;
+          if (rows[r][0] < c && c < rows[r + 1][1]) {
+            const nr = rows.map((x) => x.slice());
+            nr[r] = [rows[r][0], c];
+            nr[r + 1] = [c, rows[r + 1][1]];
+            if (!pool.has(keyOf(nr))) {
+              const sc = scored(nr);
+              if (sc) pool.set(keyOf(nr), sc);
+            }
+          }
+        }
+    }
+    const opts = [...pool.values()].sort((p, q) => p[0] - q[0] || (keyOf(p[1]) < keyOf(q[1]) ? -1 : 1));
+    const good = opts.filter((o) => o[0] <= opts[0][0] + 0.6).slice(0, 10);
+    best = good[variant % good.length];
+  }
+  if (best === null) throw new Error("Za dużo zdjęć na planszy");
+  const [, rows, hs, f] = best;
+  const cells = new Array(n).fill(null);
+  let y = margin;
+  rows.forEach(([i, j], r) => {
+    const h = hs[r], rh = h * f;
+    let x = margin;
+    for (let q = i; q < j; q++) {
+      const w = a[q] * h;
+      const right = q === j - 1 ? W - margin : pyRound(x + w);
+      cells[q] = [pyRound(x), pyRound(y), right, pyRound(y + rh)];
+      x += w + gap;
+    }
+    y += rh + gap;
+  });
+  return cells;
+}
+
+function stack(W, H, g, m, ratios) {
+  const avail = H - 2 * m - g * (ratios.length - 1);
+  if (avail <= 0 || W - 2 * m <= 0) throw new Error("Za duże marginesy/odstępy");
+  const out = [], tot = ratios.reduce((s, r) => s + r, 0);
+  let y = m;
+  for (const r of ratios) {
+    const h = avail * r / tot;
+    out.push([m, pyRound(y), W - m, pyRound(y + h)]);
+    y += h + g;
+  }
+  return out;
+}
+
+function grid(W, H, g, m, rows, cols) {
+  const cw = (W - 2 * m - (cols - 1) * g) / cols;
+  const ch = (H - 2 * m - (rows - 1) * g) / rows;
+  if (cw <= 0 || ch <= 0) throw new Error("Za duże marginesy/odstępy");
+  const out = [];
+  for (let r = 0; r < rows; r++)
+    for (let c = 0; c < cols; c++)
+      out.push([pyRound(m + c * (cw + g)), pyRound(m + r * (ch + g)),
+        pyRound(m + c * (cw + g) + cw), pyRound(m + r * (ch + g) + ch)]);
+  return out;
+}
+
+function contain(size, box, valign = "center") {
+  const [pw, ph] = size, [x0, y0, x1, y1] = box;
+  const s = Math.min((x1 - x0) / pw, (y1 - y0) / ph);
+  const w = pw * s, h = ph * s, cx = (x0 + x1) / 2;
+  const top = valign === "bottom" ? y1 - h : (y0 + y1) / 2 - h / 2;
+  return [pyRound(cx - w / 2), pyRound(top), pyRound(cx + w / 2), pyRound(top + h)];
+}
+
+function stagger6Cells(u) {
+  const B = [-59, -370, 247, 0];
+  const A = [B[0] - u - 189, -308, B[0] - u, 0];
+  const C = [-297, u, 0, u + 378];
+  const D = [u, u, u + 264, u + 327];
+  const E = [-260, C[3] + u, 0, C[3] + u + 298];
+  const F = [u, D[3] + u, u + 227, D[3] + u + 310];
+  return [A, B, C, D, E, F];
+}
+
+function stagger5Cells(u) {
+  const A = [-205, -285, 0, 0];
+  const B = [u, -350, u + 255, 0];
+  const C = [-262, u, u + 228, u + 318];
+  const D = [-232, C[3] + u, 0, C[3] + u + 312];
+  const E = [u, C[3] + u, u + 206, C[3] + u + 262];
+  return [A, B, C, D, E];
+}
+
+function staggerFit(W, H, g, m, cells) {
+  const aw = W - 2 * m, bw = H - 2 * m;
+  if (aw <= 0 || bw <= 0) throw new Error("Za duży margines");
+  let s = 1, cs, x0, y0, x1, y1;
+  for (let k = 0; k < 6; k++) {
+    cs = cells(g / s);
+    x0 = Math.min(...cs.map((c) => c[0])); y0 = Math.min(...cs.map((c) => c[1]));
+    x1 = Math.max(...cs.map((c) => c[2])); y1 = Math.max(...cs.map((c) => c[3]));
+    s = Math.min(aw / (x1 - x0), bw / (y1 - y0));
+  }
+  const ox = (W - (x1 - x0) * s) / 2 - x0 * s;
+  const oy = (H - (y1 - y0) * s) / 2 - y0 * s;
+  return cs.map((c) => [pyRound(ox + c[0] * s), pyRound(oy + c[1] * s), pyRound(ox + c[2] * s), pyRound(oy + c[3] * s)]);
+}
+
+function newBoard(key) {
+  const t = TPL[key];
+  return { tpl: key, photos: [], gap: t.gap, margin: t.margin, crop: {}, bw: false,
+    radius: DEFAULT_RADIUS[key] || 0, variant: 0, flip: false, spread: null };
+}
+
+function setPhoto(board, idx, id) {
+  const P = board.photos;
+  while (P.length <= idx) P.push(null);
+  P[idx] = id;
+  while (P.length && P[P.length - 1] == null) P.pop();
+}
+
+// Sloty planszy: t (photo|blur|ph), cell, path (id zdjęcia), pi, key, r, z/dx/dy
+function boardSlots(board, W, H, sizes, colsSetting) {
+  const t = board.tpl, P = board.photos, g = board.gap, m = board.margin;
+  const rad = board.radius | 0;
+  const sp = board.spread;
+  let off = 0;
+  if (sp && sp.n > 1) { off = W * sp.i; W = W * sp.n; }
+  if (W - 2 * m <= 0 || H - 2 * m <= 0) throw new Error("Za duży margines");
+  const at = (i) => (i != null && i < P.length ? P[i] : null);
+  const slot = (kind, rect, idx, prefix = "", color = null, path = null) => {
+    path = path || at(idx);
+    const d = { t: path ? kind : "ph", cell: rect.slice(), path, pi: idx,
+      key: path ? `${prefix}${idx}|${path}` : null,
+      r: prefix ? 0 : Math.max(0, Math.min(rad, Math.floor((rect[2] - rect[0]) / 2), Math.floor((rect[3] - rect[1]) / 2))) };
+    if (color && !path) d.color = color;
+    return d;
+  };
+  let out;
+  if (FREE_TPL.has(t)) {
+    const items = [];
+    P.forEach((p, i) => { if (p) items.push([i, p]); });
+    if (!items.length) out = [slot("photo", [m, m, W - m, H - m], null)];
+    else {
+      const sz = items.map(([, p]) => sizes[p] || [3, 2]);
+      const v = board.variant | 0;
+      let cells;
+      if (t === "rows") cells = rowsLayout(sz, W, H, g, m, v);
+      else {
+        const cols = colsSetting === "Auto" ? autoCols(items.length) : parseInt(colsSetting, 10);
+        let idx = null;
+        if (v) { const opts = masonryOptions(sz, cols); idx = opts[v % opts.length]; }
+        cells = masonry(sz, W, H, cols, g, m, idx);
+      }
+      if (board.flip) cells = cells.map((c) => [W - c[2], c[1], W - c[0], c[3]]);
+      out = items.map(([i], k) => slot("photo", cells[k], i));
+    }
+  } else if (t === "full") out = [slot("photo", [m, m, W - m, H - m], 0)];
+  else if (t === "frame") {
+    const side = W - 2 * m, top = pyRound((H - side) / 2);
+    out = [slot("photo", [m, top, W - m, top + side], 0)];
+  } else if (t === "pano") {
+    out = [slot("photo", [0, m, W, H - m], 0)];
+  } else if (t === "band3") {
+    const w3 = (W - 2 * g) / 3;
+    if (w3 <= 0 || H - 2 * m <= 0) throw new Error("Za duże marginesy/odstępy");
+    out = [0, 1, 2].map((k) => slot("photo", [pyRound(k * (w3 + g)), m, k === 2 ? W : pyRound(k * (w3 + g) + w3), H - m], k));
+  } else if (["split50", "split65", "stripes3", "stripes4", "stripes5"].includes(t)) {
+    const ratios = { split50: [1, 1], split65: [65, 35], stripes3: [1, 1, 1], stripes4: [1, 1, 1, 1], stripes5: [1, 1, 1, 1, 1] }[t];
+    out = stack(W, H, g, m, ratios).map((r, i) => slot("photo", r, i));
+  } else if (t === "wide169") {
+    let w = W - 2 * m, h = pyRound(w * 9 / 16);
+    if (h > H - 2 * m) { h = H - 2 * m; w = pyRound(h * 16 / 9); }
+    const x = pyRound((W - w) / 2), y = pyRound((H - h) / 2);
+    out = [slot("photo", [x, y, x + w, y + h], 0)];
+  } else if (t === "stagger6" || t === "stagger5") {
+    out = staggerFit(W, H, g, m, t === "stagger6" ? stagger6Cells : stagger5Cells).map((r, i) => slot("photo", r, i));
+  } else if (t === "grid4" || t === "grid9") {
+    const n = t === "grid4" ? 2 : 3;
+    out = grid(W, H, g, m, n, n).map((r, i) => slot("photo", r, i));
+  } else if (t === "blur" || t === "pop") {
+    const bg = at(0), fg = at(1);
+    const fb = fg || (t === "blur" ? bg : null);
+    const box = [m, m, W - m, H - m];
+    const rect = fb ? contain(sizes[fb] || [3, 2], box, t === "blur" ? "bottom" : "center")
+      : t === "blur" ? [m, pyRound(H * 0.45), W - m, H - m] : [m, m, W - m, H - m];
+    out = [slot(t === "blur" ? "blur" : "photo", [0, 0, W, H], 0, "bg:", "#b8b8b8"), slot("photo", rect, 1, "", null, fb)];
+  } else if (t === "diag" || t === "diag2") {
+    const cw = pyRound((W - 2 * m) * 0.6), ch = pyRound(cw * 1.38), dy = pyRound(ch * 0.36);
+    if (cw <= 0 || ch + dy > H) throw new Error("Za duży margines");
+    const top = pyRound((H - ch - dy) / 2);
+    const [hx, lx] = t === "diag" ? [W - m - cw, m] : [m, W - m - cw];
+    out = [slot("photo", [0, 0, W, H], 0, "bg:", "#b8b8b8"),
+      slot("photo", [hx, top, hx + cw, top + ch], 1),
+      slot("photo", [lx, top + dy, lx + cw, top + dy + ch], 2)];
+  } else out = [];
+  if (off) for (const S of out) { S.cell[0] -= off; S.cell[2] -= off; }
+  const crops = board.crop || {};
+  for (const S of out) {
+    const c = (S.key && crops[S.key]) || {};
+    S.z = c.z ?? 1; S.dx = c.dx ?? 0; S.dy = c.dy ?? 0;
+  }
+  return out;
+}
+
+if (typeof module !== "undefined") module.exports = { boardSlots, masonry, masonryOptions, rowsLayout, staggerFit, stagger6Cells, stagger5Cells, newBoard, TPL, TEMPLATES };
+
+</script>
+<script>
+"use strict";
+// ---------------------------------------------------------------------------
+// Plansze Instagram – wersja mobilna
+// ---------------------------------------------------------------------------
+const $ = (s, el = document) => el.querySelector(s);
+const h = (tag, attrs = {}, ...kids) => {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (k === "class") e.className = v;
+    else if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (k === "html") e.innerHTML = v;
+    else if (v !== false && v != null) e.setAttribute(k, v === true ? "" : v);
+  }
+  for (const c of kids.flat()) if (c != null && c !== false) e.append(c.nodeType ? c : String(c));
+  return e;
+};
+const pl = (n, one, few, many) => {
+  if (n === 1) return one;
+  const d = n % 10, t = n % 100;
+  return d >= 2 && d <= 4 && !(t >= 12 && t <= 14) ? few : many;
+};
+const uid = () => "p" + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+// ---------------------------------------------------------------- pamięć (IndexedDB)
+const DB = {
+  db: null,
+  async open() {
+    if (this.db !== null) return this.db;
+    try {
+      this.db = await new Promise((res, rej) => {
+        const r = indexedDB.open("plansze-mobile", 1);
+        r.onupgradeneeded = () => { r.result.createObjectStore("blobs"); r.result.createObjectStore("kv"); };
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+    } catch (e) { this.db = false; }
+    return this.db;
+  },
+  async op(store, mode, fn) {
+    const db = await this.open();
+    if (!db) return undefined;
+    return new Promise((res, rej) => {
+      const tx = db.transaction(store, mode);
+      const r = fn(tx.objectStore(store));
+      tx.oncomplete = () => res(r && r.result);
+      tx.onerror = tx.onabort = () => rej(tx.error);
+    });
+  },
+  get(store, k) { return this.op(store, "readonly", (s) => s.get(k)).catch(() => undefined); },
+  put(store, k, v) { return this.op(store, "readwrite", (s) => s.put(v, k)); },
+  del(store, k) { return this.op(store, "readwrite", (s) => s.delete(k)).catch(() => {}); },
+};
+const mem = new Map();          // gdy IndexedDB nie działa: bloby tylko w pamięci tej sesji
+async function blobPut(id, rec) { mem.set(id, rec); try { await DB.put("blobs", id, rec); } catch (e) { warnStorage(); } }
+async function blobGet(id) { return mem.get(id) || (await DB.get("blobs", id)); }
+let storageWarned = false;
+function warnStorage() {
+  if (storageWarned) return;
+  storageWarned = true;
+  toast("Telefon nie pozwala zapisać zdjęć na stałe – projekt zniknie po zamknięciu strony.", true);
+}
+
+// ---------------------------------------------------------------- stan
+const DEFAULT_STATE = () => ({
+  v: 1, fmt: 0, custom: false, cw: 1080, ch: 1080, bg: "#ffffff", blur: 40, cols: "Auto", mfill: 9,
+  name: "Instagram", boards: ["grid9", "masonry", "split65"].map(newBoard), sel: 0, library: [], sizes: {}, names: {},
+});
+let S = DEFAULT_STATE();
+const undoStack = [], redoStack = [];
+const ui = { selKey: null, swap: null, pick: null, libSel: new Set(), dirty: false };
+
+const cur = () => S.boards[S.sel];
+const canvasSize = () => (S.custom ? [S.cw, S.ch] : [FORMATS[S.fmt][2], FORMATS[S.fmt][3]]);
+const slotsFor = (b) => { const [W, H] = canvasSize(); return boardSlots(b, W, H, S.sizes, S.cols); };
+const safeSlots = (b) => { try { return slotsFor(b); } catch (e) { return []; } };
+const snap = () => JSON.stringify(S);
+
+function pushUndo() {
+  undoStack.push(snap());
+  if (undoStack.length > 60) undoStack.shift();
+  redoStack.length = 0;
+  updateUndoBtn();
+}
+function undo(redo = false) {
+  const from = redo ? redoStack : undoStack, to = redo ? undoStack : redoStack;
+  if (!from.length) return;
+  to.push(snap());
+  S = JSON.parse(from.pop());
+  ui.selKey = null; ui.swap = null;
+  afterChange(false);
+}
+function updateUndoBtn() { $("#undo").disabled = !undoStack.length; }
+
+// Zmiana stanu: cofanie + zapis + odświeżenie
+function change(fn, { undo: u = true } = {}) {
+  if (u) pushUndo();
+  const r = fn();
+  afterChange();
+  return r;
+}
+function afterChange(sync = true) {
+  if (sync) syncSpread(cur());
+  S.sel = clamp(S.sel, 0, S.boards.length - 1);
+  updateUndoBtn();
+  scheduleSave();
+  renderAll();
+}
+
+// plansze rozciągnięte (panorama): części mają wspólne zdjęcia i ustawienia
+const SPREAD_KEYS = ["tpl", "photos", "crop", "gap", "margin", "radius", "bw", "variant", "flip"];
+function spreadParts(b) {
+  const sp = b && b.spread;
+  return sp ? S.boards.filter((x) => x.spread && x.spread.id === sp.id) : [b];
+}
+function syncSpread(b) {
+  if (!b || !b.spread) return;
+  for (const x of spreadParts(b)) if (x !== b) for (const k of SPREAD_KEYS) x[k] = JSON.parse(JSON.stringify(b[k]));
+}
+
+// ---------------------------------------------------------------- projekty
+// kv: "projects" = lista [{id,name,created,updated,boards,photos,thumb}], "current" = id, "state:<id>" = stan projektu
+const PROJ = { list: [], cur: null };
+const curProject = () => PROJ.list.find((x) => x.id === PROJ.cur) || null;
+let saveTimer = null;
+function scheduleSave() {
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(saveNow, 500);
+}
+async function saveNow() {
+  clearTimeout(saveTimer);
+  saveTimer = null;
+  if (!PROJ.cur) return;
+  try { await DB.put("kv", "state:" + PROJ.cur, snap()); } catch (e) { /* brak pamięci */ }
+  const p = curProject();
+  if (p) {
+    p.updated = Date.now();
+    p.boards = S.boards.length;
+    p.photos = S.library.length;
+    p.thumb = projectThumb() || p.thumb;
+  }
+  await saveIndex();
+}
+async function saveIndex() {
+  try {
+    await DB.put("kv", "projects", JSON.stringify(PROJ.list));
+    await DB.put("kv", "current", PROJ.cur);
+  } catch (e) { /* brak pamięci */ }
+}
+function projectThumb() {
+  try {
+    const [W, H] = canvasSize();
+    const th = 120, tw = Math.max(40, Math.min(200, Math.round(th * W / H)));
+    const c = document.createElement("canvas");
+    c.width = tw; c.height = th;
+    const x = c.getContext("2d");
+    const b = S.boards[0];
+    drawBoard(x, b, 0, 0, tw / W, { getImg: (id) => thumbImg.get(id) || null, preview: true });
+    if (b.bw) toGray(x, 0, 0, tw, th);
+    return c.toDataURL("image/jpeg", 0.7);
+  } catch (e) { return null; }
+}
+
+// ---------------------------------------------------------------- obrazy
+const thumbURL = new Map();    // id -> objectURL miniatury (biblioteka)
+const thumbImg = new Map();    // id -> HTMLImageElement (320 px)
+const midCache = new Map();    // id -> HTMLImageElement (1400 px), LRU
+const midLoading = new Set();
+const MID_MAX = 24;
+
+function loadImg(src) {
+  return new Promise((res, rej) => {
+    const im = new Image();
+    im.decoding = "async";
+    im.onload = () => res(im);
+    im.onerror = () => rej(new Error("Nie udało się odczytać obrazu"));
+    im.src = src;
+  });
+}
+const dims = (im) => [im.naturalWidth || im.width, im.naturalHeight || im.height];
+
+function scaled(im, maxSide, type = "image/jpeg", q = 0.9) {
+  const [w, h0] = dims(im);
+  const k = Math.min(1, maxSide / Math.max(w, h0));
+  const c = document.createElement("canvas");
+  c.width = Math.max(1, Math.round(w * k)); c.height = Math.max(1, Math.round(h0 * k));
+  const x = c.getContext("2d");
+  x.imageSmoothingQuality = "high";
+  x.drawImage(im, 0, 0, c.width, c.height);
+  return new Promise((res) => c.toBlob(res, type, q));
+}
+
+async function ensureThumb(id) {
+  if (thumbImg.has(id)) return thumbImg.get(id);
+  const rec = await blobGet(id);
+  if (!rec) return null;
+  const url = URL.createObjectURL(rec.thumb);
+  thumbURL.set(id, url);
+  const im = await loadImg(url).catch(() => null);
+  if (im) thumbImg.set(id, im);
+  return im;
+}
+
+function midImg(id) {
+  const im = midCache.get(id);
+  if (im) { midCache.delete(id); midCache.set(id, im); return im; }
+  if (!midLoading.has(id)) {
+    midLoading.add(id);
+    blobGet(id).then(async (rec) => {
+      if (!rec) return;
+      const url = URL.createObjectURL(rec.mid);
+      try {
+        const m = await loadImg(url);
+        midCache.set(id, m);
+        while (midCache.size > MID_MAX) { const k = midCache.keys().next().value; midCache.delete(k); }
+        drawPreview();
+      } finally { midLoading.delete(id); URL.revokeObjectURL(url); }
+    });
+  }
+  return null;
+}
+
+// obraz do podglądu: miniatura dla małych okienek, średni dla dużych
+function previewImg(id, needPx) {
+  const t = thumbImg.get(id);
+  if (t && needPx <= 380) return t;
+  return midImg(id) || t || null;
+}
+
+// ---------------------------------------------------------------- HEIC / HEIF (zdjęcia z iPhone'a)
+const HEIF_URLS = ["https://cdn.jsdelivr.net/npm/libheif-js@1.23.5/libheif-wasm/libheif-bundle.js",
+  "https://unpkg.com/libheif-js@1.23.5/libheif-wasm/libheif-bundle.js"];
+let heifLib = null;
+function loadScript(src) {
+  return new Promise((res, rej) => {
+    const sc = document.createElement("script");
+    sc.src = src; sc.async = true;
+    sc.onload = res; sc.onerror = () => { sc.remove(); rej(new Error("load")); };
+    document.head.append(sc);
+  });
+}
+function getHeif() {
+  if (!heifLib) heifLib = (async () => {
+    for (const u of HEIF_URLS) {
+      try { await loadScript(u); if (typeof window.libheif === "function") break; } catch (e) { /* następny adres */ }
+    }
+    if (typeof window.libheif !== "function") throw new Error("Brak połączenia – nie udało się pobrać dekodera HEIC.");
+    return window.libheif();
+  })().catch((e) => { heifLib = null; throw e; });
+  return heifLib;
+}
+async function isHeic(f) {
+  if (/\.(heic|heif|hif)$/i.test(f.name) || /hei[cf]/i.test(f.type)) return true;
+  try {
+    const b = new Uint8Array(await f.slice(4, 12).arrayBuffer());
+    const tag = String.fromCharCode(...b);
+    return /^ftyp(heic|heix|heim|heis|hevc|hevx|mif1|msf1)$/.test(tag);
+  } catch (e) { return false; }
+}
+// HEIC -> JPG (pierwsze zdjęcie z pliku; obrót z pliku jest uwzględniony)
+async function heicToJpeg(f) {
+  const lib = await getHeif();
+  const data = new lib.HeifDecoder().decode(new Uint8Array(await f.arrayBuffer()));
+  if (!data || !data.length) throw new Error("Pusty plik HEIC");
+  try {
+    const im = data[0];
+    const w = im.get_width(), hh = im.get_height();
+    const c = document.createElement("canvas");
+    c.width = w; c.height = hh;
+    const x = c.getContext("2d");
+    const out = x.createImageData(w, hh);
+    await new Promise((res, rej) => im.display(out, (r) => (r ? res() : rej(new Error("Nie udało się zdekodować HEIC")))));
+    x.putImageData(out, 0, 0);
+    const blob = await new Promise((res) => c.toBlob(res, "image/jpeg", 0.95));
+    c.width = c.height = 1;
+    if (!blob) throw new Error("Za duże zdjęcie");
+    return new File([blob], f.name.replace(/\.(heic|heif|hif)$/i, "") + ".jpg", { type: "image/jpeg" });
+  } finally {
+    for (const d of data) { try { d.free(); } catch (e) { /* stara wersja */ } }
+  }
+}
+
+async function importFiles(files, place) {
+  files = [...files].filter((f) => /^image\//.test(f.type) || /\.(jpe?g|png|webp|heic|heif|hif|gif|bmp|avif)$/i.test(f.name) || !f.type);
+  if (!files.length) return [];
+  const ids = [];
+  let bad = 0, heicErr = null;
+  busy(true, "Wczytywanie zdjęć…");
+  for (let i = 0; i < files.length; i++) {
+    let f = files[i];
+    busyProgress(i / files.length, `Zdjęcie ${i + 1} z ${files.length}`);
+    let url = URL.createObjectURL(f);
+    try {
+      let im;
+      try { im = await loadImg(url); }               // Safari 17+ czyta HEIC samo
+      catch (e) {
+        if (!(await isHeic(f))) throw e;
+        busyProgress(i / files.length, `Zdjęcie ${i + 1} z ${files.length} – konwersja HEIC…`);
+        try { f = await heicToJpeg(f); } catch (he) { heicErr = he; throw he; }
+        URL.revokeObjectURL(url);
+        url = URL.createObjectURL(f);
+        im = await loadImg(url);
+      }
+      const [w, hh] = dims(im);
+      const [mid, thumb] = [await scaled(im, 1400, "image/jpeg", 0.88), await scaled(im, 320, "image/jpeg", 0.8)];
+      const id = uid();
+      await blobPut(id, { orig: f, mid, thumb, w, h: hh });
+      S.sizes[id] = [w, hh];
+      S.names[id] = f.name;
+      ids.push(id);
+      await ensureThumb(id);
+    } catch (e) { bad++; } finally { URL.revokeObjectURL(url); }
+    await sleep(0);
+  }
+  busy(false);
+  if (bad) toast(heicErr && /połączenia/.test(heicErr.message) ? `${heicErr.message} Połącz się z internetem i dodaj zdjęcia ponownie.`
+    : `${bad} ${pl(bad, "pliku", "plików", "plików")} nie udało się otworzyć.`, true);
+  if (!ids.length) return [];
+  change(() => {
+    S.library.push(...ids);
+    if (place) place(ids);
+  });
+  return ids;
+}
+
+// ---------------------------------------------------------------- rysowanie planszy
+const stripeCache = {};
+function stripes(ctx, dark) {
+  const k = dark ? "d" : "l";
+  if (!stripeCache[k]) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 12;
+    const x = c.getContext("2d");
+    x.fillStyle = dark ? "#9a9a9a" : "#2a2f38";
+    x.fillRect(0, 0, 12, 12);
+    x.strokeStyle = dark ? "#a8a8a8" : "#333944";
+    x.lineWidth = 3;
+    x.beginPath(); x.moveTo(-3, 15); x.lineTo(15, -3); x.moveTo(-3, 3); x.lineTo(3, -3); x.moveTo(9, 15); x.lineTo(15, 9); x.stroke();
+    stripeCache[k] = c;
+  }
+  return ctx.createPattern(stripeCache[k], "repeat");
+}
+
+function roundRectPath(ctx, x, y, w, hh, r) {
+  r = Math.max(0, Math.min(r, w / 2, hh / 2));
+  ctx.beginPath();
+  ctx.moveTo(x + r, y);
+  ctx.arcTo(x + w, y, x + w, y + hh, r);
+  ctx.arcTo(x + w, y + hh, x, y + hh, r);
+  ctx.arcTo(x, y + hh, x, y, r);
+  ctx.arcTo(x, y, x + w, y, r);
+  ctx.closePath();
+}
+
+// Rozmycie gaussowskie (3 przebiegi rozmycia pudełkowego) – działa też na iPhonie (bez ctx.filter)
+function boxesForGauss(sigma, n) {
+  const wIdeal = Math.sqrt((12 * sigma * sigma / n) + 1);
+  let wl = Math.floor(wIdeal); if (wl % 2 === 0) wl--;
+  const wu = wl + 2;
+  const m = Math.round((12 * sigma * sigma - n * wl * wl - 4 * n * wl - 3 * n) / (-4 * wl - 4));
+  return Array.from({ length: n }, (_, i) => (i < m ? wl : wu));
+}
+function boxBlurPass(src, dst, w, hh, r, horiz) {
+  const iarr = 1 / (r + r + 1);
+  const outer = horiz ? hh : w, inner = horiz ? w : hh, step = horiz ? 4 : w * 4;
+  for (let o = 0; o < outer; o++) {
+    const base = horiz ? o * w * 4 : o * 4;
+    for (let ch = 0; ch < 3; ch++) {
+      const first = src[base + ch], last = src[base + (inner - 1) * step + ch];
+      let val = r * first;
+      for (let j = 0; j < r; j++) val += src[base + Math.min(j, inner - 1) * step + ch];
+      for (let j = 0; j < inner; j++) {
+        const add = j + r < inner ? src[base + (j + r) * step + ch] : last;
+        val += add;
+        dst[base + j * step + ch] = val * iarr;
+        const sub = j - r >= 0 ? src[base + (j - r) * step + ch] : first;
+        val -= sub;
+      }
+    }
+  }
+}
+function gaussBlurCanvas(c, sigma) {
+  if (sigma < 0.3) return;
+  const x = c.getContext("2d");
+  const img = x.getImageData(0, 0, c.width, c.height);
+  let a = new Float32Array(img.data), b = new Float32Array(a.length);
+  for (const bx of boxesForGauss(sigma, 3)) {
+    const r = (bx - 1) / 2;
+    boxBlurPass(a, b, c.width, c.height, r, true);
+    boxBlurPass(b, a, c.width, c.height, r, false);
+  }
+  for (let i = 0; i < a.length; i += 4) { img.data[i] = a[i]; img.data[i + 1] = a[i + 1]; img.data[i + 2] = a[i + 2]; img.data[i + 3] = 255; }
+  x.putImageData(img, 0, 0);
+}
+
+// wycinek zdjęcia widoczny w okienku w×h (ta sama matematyka co w programie na komputer)
+function coverSrc(iw, ih, w, hh, z, dx, dy) {
+  const s = Math.max(w / iw, hh / ih) * z;
+  const ow = Math.max(0, iw * s - w), oh = Math.max(0, ih * s - hh);
+  const l = ow * (1 + dx) / 2, t = oh * (1 + dy) / 2;
+  return [Math.max(0, l / s), Math.max(0, t / s), Math.min(iw, w / s), Math.min(ih, hh / s)];
+}
+
+const blurCache = new Map();
+function blurredTile(img, id, w, hh, S_, rad, cacheable) {
+  rad = Math.max(1, rad);
+  const k = Math.max(1, rad / 3);
+  const pw = Math.max(2, Math.round(w / k)), ph = Math.max(2, Math.round(hh / k));
+  const key = [id, dims(img)[0], pw, ph, S_.z.toFixed(3), S_.dx.toFixed(3), S_.dy.toFixed(3), (rad / k).toFixed(2)].join("|");
+  if (cacheable && blurCache.has(key)) return blurCache.get(key);
+  const c = document.createElement("canvas");
+  c.width = pw; c.height = ph;
+  const x = c.getContext("2d");
+  const [iw, ih] = dims(img);
+  const [sx, sy, sw, sh] = coverSrc(iw, ih, pw, ph, S_.z * BLUR_OVER, S_.dx, S_.dy);
+  x.drawImage(img, sx, sy, sw, sh, 0, 0, pw, ph);
+  gaussBlurCanvas(c, rad / k);
+  if (cacheable) {
+    if (blurCache.size > 40) blurCache.clear();
+    blurCache.set(key, c);
+  }
+  return c;
+}
+
+function toGray(ctx, x, y, w, hh) {
+  const img = ctx.getImageData(x, y, w, hh), d = img.data;
+  for (let i = 0; i < d.length; i += 4) {
+    const g = 0.299 * d[i] + 0.587 * d[i + 1] + 0.114 * d[i + 2];
+    d[i] = d[i + 1] = d[i + 2] = g;
+  }
+  ctx.putImageData(img, x, y);
+}
+
+// Rysuje planszę: ox, oy, s w pikselach płótna. opts: big (podgląd), getImg(id, needPx), radius, blurPx, cache, sel
+function drawBoard(ctx, board, ox, oy, s, opts) {
+  const [W, H] = canvasSize();
+  const big = !!opts.big;
+  ctx.save();
+  roundRectPath(ctx, ox, oy, W * s, H * s, opts.radius || 0);
+  ctx.clip();
+  ctx.fillStyle = S.bg;
+  ctx.fillRect(ox, oy, W * s, H * s);
+  let slots;
+  try { slots = slotsFor(board); } catch (e) {
+    ctx.fillStyle = "#cc3333";
+    ctx.font = `${big ? 15 : 9}px sans-serif`;
+    ctx.textAlign = "center";
+    ctx.fillText("Za duży margines", ox + W * s / 2, oy + H * s / 2);
+    ctx.restore();
+    return [];
+  }
+  const half = Math.max(0, ((big ? 3 : 1.5) * (opts.dpr || 1) - board.gap * s) / 2);
+  const vis = (c) => {
+    const [l, t, r, b] = c;
+    let x0 = ox + l * s, y0 = oy + t * s, x1 = ox + r * s, y1 = oy + b * s;
+    if (opts.preview) { x0 += l > 0 ? half : 0; y0 += t > 0 ? half : 0; x1 -= r < W ? half : 0; y1 -= b < H ? half : 0; }
+    return [x0, y0, Math.max(1, x1 - x0), Math.max(1, y1 - y0)];
+  };
+  const hits = [];
+  if (FREE_TPL.has(board.tpl) && !board.photos.some(Boolean)) {      // pusty kolaż: przykładowy układ
+    const demo = board.tpl === "rows" ? rowsLayout(ROWS_DEMO, W, H, board.gap, board.margin) : masonry(MASONRY_DEMO, W, H, 2, board.gap, board.margin);
+    ctx.fillStyle = stripes(ctx, false);
+    for (const c of demo) { const [x, y, w, hh] = vis(c); ctx.fillRect(x, y, w, hh); }
+    if (big) plus(ctx, ox, oy, W * s, H * s, opts.dpr);
+    ctx.restore();
+    return [{ rect: [ox, oy, W * s, H * s], slot: slots[0] }];
+  }
+  const onBg = slots[0] && ((slots[0].key || "").startsWith("bg:") || slots[0].color);
+  slots.forEach((Sl, n) => {
+    const ph = Sl.t === "ph";
+    const [x, y, w, hh] = ph ? vis(Sl.cell) : [ox + Sl.cell[0] * s, oy + Sl.cell[1] * s, Math.max(1, (Sl.cell[2] - Sl.cell[0]) * s), Math.max(1, (Sl.cell[3] - Sl.cell[1]) * s)];
+    const rad = Sl.r * s;
+    ctx.save();
+    if (rad > 0.5) { roundRectPath(ctx, x, y, w, hh, rad); ctx.clip(); }
+    if (ph) {
+      ctx.fillStyle = stripes(ctx, !!Sl.color);
+      ctx.fillRect(x, y, w, hh);
+      if (n && onBg) { ctx.strokeStyle = "rgba(255,255,255,.85)"; ctx.lineWidth = big ? 2 * (opts.dpr || 1) : 1; ctx.strokeRect(x, y, w, hh); }
+      if (big) {
+        let area = [x, y, w, hh];
+        if (Sl.color && n + 1 < slots.length) { const nx = slots[n + 1]; area = [x, y, w, Math.max(0, oy + nx.cell[1] * s - y)]; }
+        plus(ctx, ...area, opts.dpr);
+      }
+    } else {
+      const img = opts.getImg(Sl.path, Math.max(w, hh) * Sl.z);
+      if (img) {
+        if (Sl.t === "blur") {
+          const t = blurredTile(img, Sl.path, w, hh, Sl, S.blur * s, opts.preview);
+          ctx.drawImage(t, x, y, w, hh);
+        } else {
+          const [iw, ih] = dims(img);
+          const [sx, sy, sw, sh] = coverSrc(iw, ih, w, hh, Sl.z, Sl.dx, Sl.dy);
+          ctx.imageSmoothingQuality = "high";
+          ctx.drawImage(img, sx, sy, sw, sh, x, y, w, hh);
+        }
+      } else { ctx.fillStyle = "#2a2f38"; ctx.fillRect(x, y, w, hh); }
+      if (big && Sl.z > 1.001) {
+        const d = opts.dpr || 1, txt = Sl.z.toFixed(1) + "×";
+        ctx.font = `700 ${11 * d}px -apple-system,sans-serif`;
+        const tw = ctx.measureText(txt).width + 12 * d;
+        ctx.fillStyle = "rgba(0,0,0,.55)";
+        roundRectPath(ctx, x + w - tw - 6 * d, y + hh - 26 * d, tw, 20 * d, 10 * d); ctx.fill();
+        ctx.fillStyle = "#fff"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+        ctx.fillText(txt, x + w - tw / 2 - 6 * d, y + hh - 16 * d);
+      }
+    }
+    ctx.restore();
+    const hx0 = Math.max(x, ox), hy0 = Math.max(y, oy), hx1 = Math.min(x + w, ox + W * s), hy1 = Math.min(y + hh, oy + H * s);
+    if (hx1 - hx0 > 0.5 && hy1 - hy0 > 0.5) hits.unshift({ rect: [hx0, hy0, hx1 - hx0, hy1 - hy0], full: [x, y, w, hh], slot: Sl });
+  });
+  ctx.restore();
+  return hits;
+}
+function plus(ctx, x, y, w, hh, dpr = 1) {
+  const side = Math.min(w, hh);
+  if (side < 20 * dpr) return;
+  ctx.fillStyle = "#6b7078";
+  ctx.font = `300 ${clamp(side * 0.4, 14 * dpr, 30 * dpr)}px -apple-system,sans-serif`;
+  ctx.textAlign = "center"; ctx.textBaseline = "middle";
+  ctx.fillText("+", x + w / 2, y + hh / 2);
+}
+
+// ---------------------------------------------------------------- podgląd (dotyk)
+const cv = $("#cv"), cx = cv.getContext("2d");
+let geom = null, hits = [];
+function drawPreview() {
+  const dpr = window.devicePixelRatio || 1;
+  const r = cv.getBoundingClientRect();
+  if (cv.width !== Math.round(r.width * dpr) || cv.height !== Math.round(r.height * dpr)) {
+    cv.width = Math.round(r.width * dpr); cv.height = Math.round(r.height * dpr);
+  }
+  cx.clearRect(0, 0, cv.width, cv.height);
+  const [W, H] = canvasSize();
+  const pad = 14 * dpr;
+  const s = Math.min((cv.width - 2 * pad) / W, (cv.height - 2 * pad) / H);
+  const ox = (cv.width - W * s) / 2, oy = (cv.height - H * s) / 2;
+  geom = { ox, oy, s, dpr };
+  const b = cur();
+  hits = drawBoard(cx, b, ox, oy, s, { big: true, preview: true, dpr, radius: 6 * dpr, getImg: previewImg });
+  if (b.bw) toGray(cx, Math.floor(ox), Math.floor(oy), Math.ceil(W * s), Math.ceil(H * s));
+  // zaznaczone okienko
+  const mark = (key, color, dash) => {
+    const hit = hits.find((x) => x.slot && x.slot.key === key);
+    if (!hit) return;
+    cx.save();
+    cx.strokeStyle = color; cx.lineWidth = 3 * dpr;
+    if (dash) cx.setLineDash([8 * dpr, 6 * dpr]);
+    const [x, y, w, hh] = hit.rect;
+    cx.strokeRect(x + 1.5 * dpr, y + 1.5 * dpr, w - 3 * dpr, hh - 3 * dpr);
+    cx.restore();
+  };
+  if (ui.swap) mark(ui.swap, "#ffcc00", true);
+  else if (ui.selKey) mark(ui.selKey, "#0095f6", false);
+  if (b.spread) {                                         // znaczek części rozciągnięcia
+    const t = `${b.spread.i + 1}/${b.spread.n}`;
+    cx.font = `700 ${11 * dpr}px -apple-system,sans-serif`;
+    const tw = cx.measureText(t).width + 14 * dpr;
+    cx.fillStyle = "rgba(255,59,107,.9)";
+    roundRectPath(cx, ox + 8 * dpr, oy + 8 * dpr, tw, 20 * dpr, 10 * dpr); cx.fill();
+    cx.fillStyle = "#fff"; cx.textAlign = "center"; cx.textBaseline = "middle";
+    cx.fillText(t, ox + 8 * dpr + tw / 2, oy + 18 * dpr);
+  }
+}
+function hitAt(px, py) {
+  for (const x of hits) { const [l, t, w, hh] = x.rect; if (px >= l && px <= l + w && py >= t && py <= t + hh) return x; }
+  return null;
+}
+const cropOf = (key) => (cur().crop[key] ||= { z: 1, dx: 0, dy: 0 });
+
+const ptrs = new Map();
+let gest = null, lastTap = { t: 0, key: null };
+function evPos(e) { const r = cv.getBoundingClientRect(), d = geom ? geom.dpr : 1; return [(e.clientX - r.left) * d, (e.clientY - r.top) * d]; }
+cv.addEventListener("pointerdown", (e) => {
+  cv.setPointerCapture(e.pointerId);
+  ptrs.set(e.pointerId, evPos(e));
+  if (ptrs.size === 1) {
+    const [x, y] = evPos(e);
+    const hit = hitAt(x, y);
+    gest = { mode: "one", x0: x, y0: y, t0: Date.now(), hit, moved: false, pushed: false };
+    if (hit && hit.slot && hit.slot.t !== "ph" && !ui.swap) {
+      const c = cur().crop[hit.slot.key] || { z: 1, dx: 0, dy: 0 };   // kadr zapisywany dopiero przy zmianie
+      Object.assign(gest, { dx0: c.dx, dy0: c.dy, z0: c.z });
+    }
+  } else if (ptrs.size === 2 && gest) {
+    const [a, b] = [...ptrs.values()];
+    const mx = (a[0] + b[0]) / 2, my = (a[1] + b[1]) / 2;
+    let hit = gest.hit;
+    if (!hit || !hit.slot || hit.slot.t === "ph") hit = hitAt(mx, my);
+    if (hit && hit.slot && hit.slot.t !== "ph") {
+      const c = cur().crop[hit.slot.key] || { z: 1, dx: 0, dy: 0 };
+      gest = { mode: "pinch", hit, d0: Math.hypot(a[0] - b[0], a[1] - b[1]), z0: c.z, dx0: c.dx, dy0: c.dy, mx0: mx, my0: my, moved: true, pushed: gest.pushed };
+    }
+  }
+});
+cv.addEventListener("pointermove", (e) => {
+  if (!ptrs.has(e.pointerId) || !gest) return;
+  ptrs.set(e.pointerId, evPos(e));
+  const g = gest;
+  if (g.mode === "one") {
+    const [x, y] = ptrs.get(e.pointerId);
+    const mx = x - g.x0, my = y - g.y0;
+    if (!g.moved && Math.abs(mx) + Math.abs(my) > 8 * (geom ? geom.dpr : 1)) g.moved = true;
+    if (!g.moved || !g.hit || !g.hit.slot || g.hit.slot.t === "ph" || ui.swap) return;
+    pan(g, mx, my, g.z0);
+  } else if (g.mode === "pinch" && ptrs.size >= 2) {
+    const [a, b] = [...ptrs.values()];
+    const d = Math.hypot(a[0] - b[0], a[1] - b[1]);
+    const z = clamp(g.z0 * d / g.d0, 1, MAX_ZOOM);
+    pan(g, (a[0] + b[0]) / 2 - g.mx0, (a[1] + b[1]) / 2 - g.my0, z);
+  }
+});
+function pan(g, mx, my, z) {
+  if (!g.pushed) { pushUndo(); g.pushed = true; }
+  const Sl = g.hit.slot, s = geom.s;
+  const w = (Sl.cell[2] - Sl.cell[0]) * s, hh = (Sl.cell[3] - Sl.cell[1]) * s;
+  const [iw, ih] = S.sizes[Sl.path] || [3, 2];
+  const c = cropOf(Sl.key);
+  c.z = z;
+  const sc = Math.max(w / iw, hh / ih) * z;
+  const ow = iw * sc - w, oh = ih * sc - hh;
+  // przy zoomie dx/dy zostają (kadr względny), przesunięcie palcem zmienia je
+  c.dx = ow > 0.5 ? clamp(g.dx0 - 2 * mx / ow, -1, 1) : 0;
+  c.dy = oh > 0.5 ? clamp(g.dy0 - 2 * my / oh, -1, 1) : 0;
+  syncSpread(cur());
+  drawPreview();
+}
+function endPointer(e) {
+  if (!ptrs.has(e.pointerId)) return;
+  ptrs.delete(e.pointerId);
+  const g = gest;
+  if (ptrs.size > 0) { if (g && g.mode === "pinch") gest = { mode: "done" }; return; }
+  gest = null;
+  if (!g) return;
+  if (g.pushed) { scheduleSave(); renderStrip(); return; }
+  if (g.mode === "one" && !g.moved && e.type === "pointerup") tap(g.hit);
+}
+cv.addEventListener("pointerup", endPointer);
+cv.addEventListener("pointercancel", endPointer);
+
+function tap(hit) {
+  const Sl = hit && hit.slot;
+  const now = Date.now();
+  const dbl = Sl && Sl.key && lastTap.key === Sl.key && now - lastTap.t < 320;
+  lastTap = { t: now, key: Sl && Sl.key };
+  if (ui.swap) {
+    if (Sl && Sl.key !== ui.swap && Sl.pi != null) {
+      const src = safeSlots(cur()).find((x) => x.key === ui.swap);
+      if (src) change(() => swapSlots(src, Sl));
+      toast("Zamieniono zdjęcia.");
+    }
+    ui.swap = null; ui.selKey = null;
+    renderAll();
+    return;
+  }
+  if (!Sl) { ui.selKey = null; renderAll(); return; }
+  if (Sl.t === "ph") { ui.selKey = null; openLibrary({ slot: Sl }); return; }
+  if (dbl) {
+    change(() => { delete cur().crop[Sl.key]; });
+    toast("Kadr przywrócony.");
+    return;
+  }
+  ui.selKey = ui.selKey === Sl.key ? null : Sl.key;
+  renderAll();
+}
+
+// ---------------------------------------------------------------- operacje na planszach
+function swapSlots(Sa, T) {
+  const b = cur();
+  if (T.pi == null || Sa.pi == null) return;
+  const a = Sa.pi, c = T.pi, P = b.photos;
+  const pa = a < P.length ? P[a] : null, pc = c < P.length ? P[c] : null;
+  const ca = b.crop[Sa.key]; delete b.crop[Sa.key];
+  let cc = null;
+  if (T.key) { cc = b.crop[T.key]; delete b.crop[T.key]; }
+  setPhoto(b, c, pa || Sa.path);
+  setPhoto(b, a, pc);
+  const keys = {};
+  for (const X of safeSlots(b)) keys[X.pi] = X.key;
+  if (ca && keys[c]) b.crop[keys[c]] = ca;
+  if (cc && keys[a]) b.crop[keys[a]] = cc;
+}
+function removeFromSlot(Sl, b = cur()) {
+  if (Sl.pi == null) return;
+  setPhoto(b, Sl.pi, null);
+  delete b.crop[Sl.key];
+}
+function freeSlots(b) { return safeSlots(b).filter((x) => x.t === "ph" && x.pi != null).map((x) => x.pi); }
+function putMany(b, ids, Sl = null) {
+  const on = new Set(b.photos.filter(Boolean));
+  ids = [...new Set(ids)].filter((p) => !on.has(p));
+  if (!ids.length) return [0, 0];
+  let placed = 0, start = -1;
+  if (Sl && (Sl.pi != null || FREE_TPL.has(b.tpl))) {
+    if (FREE_TPL.has(b.tpl) || Sl.pi == null) b.photos.push(ids[0]);
+    else { if (Sl.key) delete b.crop[Sl.key]; setPhoto(b, Sl.pi, ids[0]); }
+    placed = 1; start = Sl.pi != null ? Sl.pi : -1;
+  }
+  for (const p of ids.slice(placed)) {
+    if (FREE_TPL.has(b.tpl)) b.photos.push(p);
+    else {
+      const free = freeSlots(b);
+      if (!free.length) break;
+      free.sort((x, y) => ((x <= start) - (y <= start)) || x - y);
+      setPhoto(b, free[0], p);
+    }
+    placed++;
+  }
+  return [placed, ids.length - placed];
+}
+function reportMany(placed, left) {
+  if (left) toast(`Wstawiono ${placed} ${pl(placed, "zdjęcie", "zdjęcia", "zdjęć")}; ${left} się nie ${pl(left, "zmieściło", "zmieściły", "zmieściło")} – zmień szablon albo wstaw resztę na kolejną planszę.`, true);
+  else if (placed) toast(`Wstawiono ${placed} ${pl(placed, "zdjęcie", "zdjęcia", "zdjęć")} na planszę.`);
+  else toast("Te zdjęcia już są na tej planszy.");
+}
+function usageMap() {
+  const m = {};
+  S.boards.forEach((b, i) => {
+    if (b.spread && b.spread.i > 0) return;
+    for (const X of safeSlots(b)) if (X.path) (m[X.path] ||= new Set()).add(i + 1);
+  });
+  return m;
+}
+function unusedPool() { const u = usageMap(); return S.library.filter((p) => !u[p]); }
+function fillBoard(b, pool, topUp = false) {
+  if (FREE_TPL.has(b.tpl)) {
+    const have = b.photos.filter(Boolean).length;
+    if (!have || topUp) { const n = Math.max(0, S.mfill - have); b.photos.push(...pool.splice(0, n)); }
+    return;
+  }
+  for (const X of safeSlots(b)) if (X.t === "ph" && X.pi != null && pool.length) setPhoto(b, X.pi, pool.shift());
+}
+function fillCurrent() {
+  const pool = unusedPool();
+  if (!pool.length) return toast("Wszystkie zdjęcia z biblioteki są już użyte – dodaj nowe.", true);
+  change(() => fillBoard(cur(), pool, true));
+}
+function fillAll() {
+  const pool = unusedPool();
+  if (!pool.length) return toast("Wszystkie zdjęcia z biblioteki są już użyte – dodaj nowe.", true);
+  change(() => { for (const b of S.boards) if (!b.spread || b.spread.i === 0) fillBoard(b, pool); });
+  toast("Nieużyte zdjęcia rozłożone na plansze.");
+}
+function setTemplate(key) {
+  change(() => {
+    const b = cur();
+    b.tpl = key;
+    const t = TPL[key];
+    b.gap = t.gap; b.margin = t.margin; b.radius = DEFAULT_RADIUS[key] || 0; b.variant = 0; b.flip = false;
+  });
+  ui.selKey = null;
+  const n = hiddenCount();
+  if (n) toast(`${n} ${pl(n, "zdjęcie jest", "zdjęcia są", "zdjęć jest")} poza układem tego szablonu.`, true,
+    { label: "Zdejmij", fn: () => dropHidden() });
+}
+// zdjęcia na planszy, których obecny szablon nie pokazuje
+function hiddenIdx(b = cur()) {
+  const shown = new Set(safeSlots(b).map((x) => x.pi));
+  const out = [];
+  b.photos.forEach((p, i) => { if (p && !shown.has(i)) out.push(i); });
+  return out;
+}
+function hiddenCount(b = cur()) { return hiddenIdx(b).length; }
+function stripHidden(b) {
+  const idx = new Set(hiddenIdx(b));
+  for (const i of idx) for (const k of Object.keys(b.crop)) if (k.startsWith(i + "|") || k.startsWith("bg:" + i + "|")) delete b.crop[k];
+  b.photos = b.photos.map((p, i) => (idx.has(i) ? null : p));
+  while (b.photos.length && b.photos[b.photos.length - 1] == null) b.photos.pop();
+}
+function dropHidden() {
+  const n = hiddenCount();
+  if (!n) return;
+  change(() => stripHidden(cur()));
+  toast(`Zdjęto ${n} ${pl(n, "zdjęcie", "zdjęcia", "zdjęć")} z planszy – ${pl(n, "zostało", "zostały", "zostało")} w bibliotece.`, false,
+    { label: "Cofnij", fn: () => undo() });
+}
+function tplForCount(n) {
+  return n <= 1 ? "full" : n === 2 ? "split50" : n === 3 ? "stripes3" : n === 4 ? "grid4" : n === 5 ? "stagger5" : n === 6 ? "stagger6" : n <= 9 ? "grid9" : "masonry";
+}
+function moveHiddenToNewBoard() {
+  const b = cur();
+  const ids = hiddenIdx(b).map((i) => b.photos[i]);
+  if (!ids.length) return;
+  let at = 0;
+  change(() => {
+    stripHidden(b);
+    const nb = newBoard(tplForCount(ids.length));
+    nb.photos = ids.slice();
+    const parts = spreadParts(b);
+    at = S.boards.indexOf(parts[parts.length - 1]) + 1;
+    S.boards.splice(at, 0, nb);
+  });
+  toast(`Przeniesiono ${ids.length} ${pl(ids.length, "zdjęcie", "zdjęcia", "zdjęć")} na nową planszę ${at + 1} (${TPL[S.boards[at].tpl].short}).`, false,
+    { label: "Pokaż", fn: () => selectBoard(at) });
+}
+function hiddenMenu() {
+  const n = hiddenCount();
+  if (!n) return;
+  menu(`${n} ${pl(n, "zdjęcie", "zdjęcia", "zdjęć")} poza układem`,
+    "Obecny szablon ma mniej okienek niż zdjęć na tej planszy. Te zdjęcia nie trafią do eksportu.", [
+      { label: "Zdejmij z planszy", note: "zostaną w bibliotece", fn: dropHidden },
+      { label: "Przenieś na nową planszę", note: `szablon: ${TPL[tplForCount(n)].short}`, fn: moveHiddenToNewBoard },
+      { label: "Zostaw", note: "wrócą przy większym szablonie", fn: () => {} },
+    ]);
+}
+function addBoard(key) {
+  change(() => {
+    let at = S.sel + 1;
+    while (at < S.boards.length && S.boards[at].spread && S.boards[at].spread.id === (cur().spread || {}).id) at++;
+    S.boards.splice(at, 0, newBoard(key));
+    S.sel = at;
+  });
+  ui.selKey = null;
+  scrollStripToSel();
+}
+function duplicateBoard() {
+  change(() => {
+    const b = JSON.parse(JSON.stringify(cur()));
+    b.spread = null;
+    S.boards.splice(S.sel + 1, 0, b);
+    S.sel++;
+  });
+  toast("Plansza zduplikowana.");
+}
+async function deleteBoard() {
+  const parts = spreadParts(cur());
+  if (S.boards.length - parts.length < 1) return toast("Musi zostać co najmniej jedna plansza.", true);
+  if (cur().photos.some(Boolean) && !(await ask("Usunąć planszę?", parts.length > 1 ? `Usunie wszystkie ${parts.length} części rozciągnięcia. Zdjęcia zostaną w bibliotece.` : "Zdjęcia zostaną w bibliotece.", "Usuń", true))) return;
+  change(() => {
+    const first = S.boards.indexOf(parts[0]);
+    S.boards = S.boards.filter((x) => !parts.includes(x));
+    S.sel = Math.max(0, Math.min(first, S.boards.length - 1));
+  });
+  ui.selKey = null;
+}
+function moveBoard(d) {
+  const parts = spreadParts(cur());
+  const i0 = S.boards.indexOf(parts[0]), n = parts.length;
+  const j = d < 0 ? i0 - 1 : i0 + n;
+  if (j < 0 || j >= S.boards.length) return;
+  const me = cur();
+  change(() => {
+    const other = spreadParts(S.boards[j]);
+    const block = S.boards.splice(i0, n);
+    const at = d < 0 ? S.boards.indexOf(other[0]) : S.boards.indexOf(other[other.length - 1]) + 1;
+    S.boards.splice(at, 0, ...block);
+    S.sel = S.boards.indexOf(me);
+  });
+  scrollStripToSel();
+}
+function makeSpread(n) {
+  change(() => {
+    let b = cur();
+    if (b.spread) unspreadRaw();
+    b = cur();
+    const gid = Math.max(0, ...S.boards.filter((x) => x.spread).map((x) => x.spread.id)) + 1;
+    b.spread = { id: gid, n, i: 0 };
+    const at = S.boards.indexOf(b);
+    for (let i = 1; i < n; i++) {
+      const nb = JSON.parse(JSON.stringify(b));
+      nb.spread = { id: gid, n, i };
+      S.boards.splice(at + i, 0, nb);
+    }
+    S.sel = at;
+  });
+  toast(`Plansza rozciągnięta na ${n} ${pl(n, "planszę", "plansze", "plansz")}: zdjęcia i kadry są wspólne, każda część pokazuje swój kawałek.`);
+}
+function unspreadRaw() {
+  const parts = spreadParts(cur());
+  const first = parts[0];
+  S.boards = S.boards.filter((x) => x === first || !parts.includes(x));
+  first.spread = null;
+  S.sel = S.boards.indexOf(first);
+}
+function selectBoard(i) {
+  if (i === S.sel || i < 0 || i >= S.boards.length) return;
+  S.sel = i;
+  ui.selKey = null; ui.swap = null;
+  scheduleSave();
+  renderAll();
+  scrollStripToSel();
+}
+function layoutVariant() {
+  const b = cur();
+  if (!FREE_TPL.has(b.tpl) || b.photos.filter(Boolean).length < 2) return toast("Inny układ działa w kolażach z co najmniej 2 zdjęciami.");
+  const cells = () => JSON.stringify(safeSlots(b).filter((x) => x.path).map((x) => x.cell));
+  const before = cells(), v0 = b.variant | 0;
+  pushUndo();
+  for (let k = 1; k < 30; k++) {
+    b.variant = v0 + k;
+    if (cells() !== before) { afterChange(); return; }
+  }
+  b.variant = v0;
+  undoStack.pop();
+  toast("Przy tych zdjęciach nie ma innego dobrego układu – spróbuj obrócić albo odbić.");
+}
+function layoutRotate() {
+  const b = cur();
+  if (!FREE_TPL.has(b.tpl)) return;
+  change(() => { b.tpl = b.tpl === "masonry" ? "rows" : "masonry"; b.variant = 0; });
+  toast(b.tpl === "rows" ? "Kolumny → rzędy." : "Rzędy → kolumny.");
+}
+function layoutFlip() { const b = cur(); if (FREE_TPL.has(b.tpl)) change(() => { b.flip = !b.flip; }); }
+
+// ---------------------------------------------------------------- interfejs: pasek, oś, karty
+const ICON = {
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 0 11H11"/>',
+  tpl: '<rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="5" rx="1.5"/><rect x="14" y="12" width="7" height="9" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/>',
+  photos: '<rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
+  board: '<path d="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0"/><circle cx="16" cy="6" r="2"/><circle cx="10" cy="12" r="2"/><circle cx="18" cy="18" r="2"/>',
+  cog: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.6 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.6a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>',
+  export: '<path d="M12 15V3"/><path d="m7 8 5-5 5 5"/><path d="M5 14v5a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-5"/>',
+};
+const svg = (k) => `<svg viewBox="0 0 24 24">${ICON[k]}</svg>`;
+
+function renderAll() {
+  renderHeader();
+  drawPreview();
+  renderBar();
+  renderStrip();
+  if (openSheetName === "photos") renderLibrary();
+  if (openSheetName === "board") renderBoardSheet();
+  if (openSheetName === "tpl") renderTplSheet();
+}
+function renderHeader() {
+  const b = cur(), [W, H] = canvasSize();
+  const p = curProject();
+  $("#projName").textContent = p ? p.name : "Plansze";
+  $("#subtitle").textContent = `Plansza ${S.sel + 1} z ${S.boards.length} · ${TPL[b.tpl].short} · ${W}×${H}`;
+}
+function renderBar() {
+  const bar = $("#bar");
+  bar.replaceChildren();
+  const b = cur();
+  const sel = ui.selKey && safeSlots(b).find((x) => x.key === ui.selKey);
+  if (ui.swap) {
+    bar.append(h("span", { class: "hint", style: "margin:0" }, "Stuknij okienko, z którym zamienić"), h("button", { onclick: () => { ui.swap = null; renderAll(); } }, "Anuluj"));
+  } else if (sel) {
+    bar.append(
+      h("button", { onclick: () => { ui.swap = sel.key; renderAll(); } }, "⇄ Zamień"),
+      h("button", { onclick: () => openLibrary({ slot: sel, replace: true }) }, "Podmień"),
+      sel.pi != null ? h("button", { class: "danger", onclick: () => { change(() => removeFromSlot(sel)); ui.selKey = null; renderAll(); } }, "Zdejmij") : null,
+      (sel.z !== 1 || sel.dx || sel.dy) ? h("button", { onclick: () => change(() => { delete b.crop[sel.key]; }) }, "Reset kadru") : null);
+  } else if (FREE_TPL.has(b.tpl) && b.photos.some(Boolean)) {
+    bar.append(
+      h("button", { onclick: layoutVariant }, "⤮ Inny układ"),
+      h("button", { onclick: layoutRotate }, "⟳ Obróć"),
+      h("button", { class: b.flip ? "primary" : "", onclick: layoutFlip }, "⇋ Odbij"),
+      h("button", { onclick: () => openLibrary({ board: true }) }, "＋ Zdjęcia"));
+  } else {
+    const free = freeSlots(b).length;
+    bar.append(h("button", { onclick: () => openLibrary({ board: true }) }, "＋ Dodaj zdjęcia"));
+    if (free && S.library.length) bar.append(h("button", { onclick: fillCurrent }, "Wypełnij"));
+  }
+  const hid = hiddenCount(b);
+  if (hid && !ui.swap) bar.prepend(h("button", { class: "warnchip", onclick: hiddenMenu }, `⚠ ${hid} poza układem`));
+  bar.append(h("div", { class: "nav" },
+    h("button", { onclick: () => selectBoard(S.sel - 1), disabled: S.sel === 0 }, "‹"),
+    h("span", {}, `${S.sel + 1}/${S.boards.length}`),
+    h("button", { onclick: () => selectBoard(S.sel + 1), disabled: S.sel === S.boards.length - 1 }, "›")));
+}
+
+let stripTimer = null;
+function renderStrip() {
+  clearTimeout(stripTimer);
+  stripTimer = setTimeout(renderStripNow, 30);
+}
+function renderStripNow() {
+  const strip = $("#strip");
+  const [W, H] = canvasSize();
+  const th = 74, tw = Math.max(30, Math.min(120, Math.round(th * W / H)));
+  const dpr = window.devicePixelRatio || 1;
+  const tiles = [];
+  S.boards.forEach((b, i) => {
+    const c = h("canvas", { width: Math.round(tw * dpr), height: Math.round(th * dpr), style: `width:${tw}px;height:${th}px` });
+    const x = c.getContext("2d");
+    drawBoard(x, b, 0, 0, (tw * dpr) / W, { dpr, getImg: (id) => thumbImg.get(id) || null, preview: true });
+    if (b.bw) toGray(x, 0, 0, c.width, c.height);
+    tiles.push(h("button", { class: "tile" + (i === S.sel ? " on" : ""), onclick: () => selectBoard(i) },
+      c, h("span", { class: "n" }, i + 1), b.spread ? h("span", { class: "sp" }, `${b.spread.i + 1}/${b.spread.n}`) : null,
+      hiddenCount(b) ? h("span", { class: "hid", title: "zdjęcia poza układem" }, hiddenCount(b)) : null));
+  });
+  tiles.push(h("button", { class: "tile add", style: `height:${th + 4}px`, onclick: () => openTpl("add") }, "+"));
+  strip.replaceChildren(...tiles);
+}
+function scrollStripToSel() {
+  setTimeout(() => { const t = $("#strip").children[S.sel]; if (t) t.scrollIntoView({ inline: "center", block: "nearest", behavior: "smooth" }); }, 60);
+}
+
+// arkusze
+let openSheetName = null;
+function openSheet(name, title, body, right) {
+  openSheetName = name;
+  $("#sheetTitle").textContent = title;
+  const hd = $("#sheetRight");
+  hd.replaceChildren(...(right ? [right] : []));
+  $("#sheetBody").replaceChildren(...[].concat(body).filter(Boolean));
+  $("#scrim").classList.add("on");
+  $("#sheet").classList.add("on");
+}
+function closeSheet() {
+  openSheetName = null;
+  ui.pick = null;
+  $("#scrim").classList.remove("on");
+  $("#sheet").classList.remove("on");
+  renderAll();
+}
+
+// --- szablony
+let tplMode = "set";
+function tplIcon(key, w) {
+  const [W, H] = canvasSize();
+  const dpr = window.devicePixelRatio || 1;
+  const hh = Math.round(w * H / W);
+  const c = h("canvas", { width: Math.round(w * dpr), height: Math.round(hh * dpr) });
+  const b = newBoard(key);
+  const x = c.getContext("2d");
+  const s = (w * dpr) / W;
+  x.fillStyle = "#1b2029"; x.fillRect(0, 0, c.width, c.height);
+  try {
+    if (FREE_TPL.has(key)) {
+      const demo = key === "rows" ? rowsLayout(ROWS_DEMO, W, H, b.gap * 3, b.margin) : masonry(MASONRY_DEMO, W, H, 2, b.gap * 3, b.margin);
+      x.fillStyle = "#5b6475";
+      for (const r of demo) x.fillRect(r[0] * s, r[1] * s, (r[2] - r[0]) * s, (r[3] - r[1]) * s);
+    } else {
+      b.gap = Math.max(b.gap, 14);
+      const sl = boardSlots(b, W, H, {}, "Auto");
+      sl.forEach((Sl, i) => {
+        x.fillStyle = Sl.color ? "#3a4150" : ["#5b6475", "#7d93bd", "#6f8446", "#4a6fa5"][i % 4];
+        const [l, t, r, bb] = Sl.cell;
+        roundRectPath(x, l * s, t * s, (r - l) * s, (bb - t) * s, Sl.r * s); x.fill();
+        if (i && Sl.cell[0] < W && sl[0].color) { x.strokeStyle = "#fff"; x.lineWidth = dpr; x.stroke(); }
+      });
+    }
+  } catch (e) { /* pusto */ }
+  return c;
+}
+function openTpl(mode) {
+  tplMode = mode;
+  openSheet("tpl", mode === "add" ? "Nowa plansza – szablon" : "Szablon planszy", []);
+  renderTplSheet();
+}
+function renderTplSheet() {
+  const b = cur();
+  const grid = h("div", { class: "tgrid" }, TEMPLATES.map(([k, label, n]) =>
+    h("button", { class: "tpl" + (tplMode === "set" && b.tpl === k ? " on" : ""), title: label,
+      onclick: () => { if (tplMode === "add") { addBoard(k); closeSheet(); } else { setTemplate(k); } } },
+      tplIcon(k, 70), h("span", {}, TPL[k].short), h("small", { style: "color:var(--dim);font-size:10px" }, n === "dowolnie" ? "dowolnie" : `${n} zdj.`))));
+  $("#sheetBody").replaceChildren(...[grid,
+    tplMode === "set" && b.spread ? h("p", { class: "hint" }, "Zmiana szablonu dotyczy wszystkich części rozciągniętej planszy.") : null].filter(Boolean));
+}
+
+// --- biblioteka
+function openLibrary(pick = null) {
+  ui.pick = pick;
+  ui.libSel = new Set();
+  const title = pick ? (pick.slot && pick.replace ? "Podmień zdjęcie" : `Wstaw na planszę ${S.sel + 1}`) : "Biblioteka zdjęć";
+  openSheet("photos", title, []);
+  renderLibrary();
+}
+function renderLibrary() {
+  const body = $("#sheetBody");
+  const pick = ui.pick, u = usageMap();
+  const multi = pick && !(pick.slot && pick.replace);
+  const tiles = [h("label", { class: "addph" }, h("span", { html: "＋<br>Dodaj<br>z telefonu" }),
+    h("input", { type: "file", accept: "image/*,.heic,.heif,.hif", multiple: true, onchange: (e) => onFiles(e.target.files) }))];
+  for (const id of S.library) {
+    const used = u[id] ? [...u[id]].sort((a, z) => a - z) : [];
+    tiles.push(h("button", { class: "ph" + (ui.libSel.has(id) ? " sel" : ""), onclick: () => onLibTap(id) },
+      h("img", { src: thumbURL.get(id) || "", alt: "", loading: "lazy" }),
+      used.length ? h("span", { class: "u" }, used.slice(0, 4).map((n) => h("i", {}, n))) : null));
+  }
+  const n = ui.libSel.size;
+  const actions = [];
+  if (pick) {
+    if (multi) actions.push(h("button", { class: "primary", disabled: !n, onclick: placeSelected }, n ? `Wstaw ${n} ${pl(n, "zdjęcie", "zdjęcia", "zdjęć")}` : "Zaznacz zdjęcia"));
+  } else if (n) {
+    actions.push(h("button", { class: "primary", onclick: () => { ui.pick = { board: true }; placeSelected(); } }, `Na planszę ${S.sel + 1} (${n})`),
+      h("button", { class: "danger", onclick: removeSelected }, "Usuń z biblioteki"),
+      h("button", { onclick: () => { ui.libSel = new Set(); renderLibrary(); } }, "Odznacz"));
+  } else if (S.library.length) {
+    actions.push(h("button", { onclick: () => { fillAll(); } }, "Rozłóż nieużyte na plansze"),
+      h("button", { onclick: () => { ui.libSel = new Set(S.library); renderLibrary(); } }, "Zaznacz wszystkie"));
+  }
+  body.replaceChildren(...[
+    h("div", { class: "lib" }, tiles),
+    !S.library.length ? h("p", { class: "empty" }, "Biblioteka jest pusta. Dodaj zdjęcia z galerii telefonu – zostaną w aplikacji między uruchomieniami.") : null,
+    pick && multi && S.library.length ? h("p", { class: "hint" }, "Zaznacz jedno albo kilka zdjęć – trafią po kolei w wolne okienka.") : null,
+    pick && !multi ? h("p", { class: "hint" }, "Stuknij zdjęcie, które ma trafić w to okienko.") : null,
+    !pick && S.library.length ? h("p", { class: "hint" }, "Numerki na zdjęciach = plansze, na których są użyte.") : null].filter(Boolean));
+  $("#sheetRight").replaceChildren(...actions.slice(0, 1));
+  if (actions.length > 1) body.append(h("div", { class: "btns", style: "margin-top:10px" }, actions.slice(1)));
+}
+function onLibTap(id) {
+  const pick = ui.pick;
+  if (pick && pick.slot && pick.replace) {                // podmiana zdjęcia w okienku
+    const Sl = pick.slot;
+    change(() => {
+      const b = cur();
+      delete b.crop[Sl.key];
+      if (Sl.pi != null) setPhoto(b, Sl.pi, id);
+    });
+    ui.selKey = null;
+    closeSheet();
+    return;
+  }
+  if (ui.libSel.has(id)) ui.libSel.delete(id); else ui.libSel.add(id);
+  renderLibrary();
+}
+function placeSelected() {
+  const ids = S.library.filter((p) => ui.libSel.has(p));
+  const pick = ui.pick || { board: true };
+  const r = change(() => putMany(cur(), ids, pick.slot || null));
+  reportMany(...r);
+  ui.libSel = new Set();
+  closeSheet();
+}
+async function onFiles(files) {
+  const pick = ui.pick;
+  let res = null;
+  const ids = await importFiles(files, pick ? (ids) => { res = putMany(cur(), ids, pick.slot || null); } : null);
+  if (pick && res) { reportMany(...res); closeSheet(); }
+  else if (ids.length) { toast(`Dodano ${ids.length} ${pl(ids.length, "zdjęcie", "zdjęcia", "zdjęć")}.`); renderLibrary(); }
+}
+async function removeSelected() {
+  const ids = [...ui.libSel];
+  if (!(await ask("Usunąć z biblioteki?", `${ids.length} ${pl(ids.length, "zdjęcie zniknie", "zdjęcia znikną", "zdjęć zniknie")} z biblioteki i ze wszystkich plansz.`, "Usuń", true))) return;
+  const set = new Set(ids);
+  change(() => {
+    S.library = S.library.filter((p) => !set.has(p));
+    for (const b of S.boards) {
+      b.photos = b.photos.map((p) => (set.has(p) ? null : p));
+      while (b.photos.length && b.photos[b.photos.length - 1] == null) b.photos.pop();
+      if (FREE_TPL.has(b.tpl)) b.photos = b.photos.filter(Boolean);
+      for (const k of Object.keys(b.crop)) if (set.has(k.split("|")[1])) delete b.crop[k];
+    }
+  });
+  ui.libSel = new Set();
+  renderLibrary();
+  // pliki usuwane z pamięci telefonu dopiero, gdy nie da się ich już przywrócić przez „Cofnij”
+}
+
+// --- ustawienia planszy
+function sliderRow(label, value, min, max, onInput, step = 1) {
+  const v = h("span", { class: "v" }, value);
+  let live = false;
+  const peek = (on) => $("#sheet").classList.toggle("peek", on);
+  const inp = h("input", { type: "range", min, max, step, value,
+    onpointerdown: () => peek(true), onpointerup: () => peek(false), onpointercancel: () => peek(false), ontouchend: () => peek(false),
+    oninput: (e) => { if (!live) { pushUndo(); live = true; } v.textContent = e.target.value; onInput(+e.target.value); syncSpread(cur()); drawPreview(); },
+    onchange: () => { live = false; peek(false); scheduleSave(); renderAll(); } });
+  return h("div", { class: "row" }, h("span", { class: "l" }, label), inp, v);
+}
+function switchRow(label, on, fn) {
+  return h("div", { class: "row" }, h("span", { class: "l" }, label), h("button", { class: "sw" + (on ? " on" : ""), "aria-pressed": on ? "true" : "false", onclick: fn }));
+}
+function renderBoardSheet() {
+  const b = cur();
+  const free = FREE_TPL.has(b.tpl);
+  const body = [
+    h("div", { class: "sec" }, `Plansza ${S.sel + 1} · ${TPL[b.tpl].label}`),
+    h("div", { class: "card" },
+      sliderRow("Margines", b.margin, 0, 400, (n) => (b.margin = n)),
+      sliderRow("Odstęp", b.gap, 0, 120, (n) => (b.gap = n)),
+      sliderRow("Zaokrąglenie", b.radius, 0, 200, (n) => (b.radius = n)),
+      switchRow("Czarno-biała (B&W)", b.bw, () => change(() => { b.bw = !b.bw; })),
+      free ? h("div", { class: "row" }, h("span", { class: "l" }, "Kolumny (masonry)"),
+        h("select", { style: "background:var(--btn);color:var(--text);border:0;border-radius:10px;padding:8px;font:inherit", onchange: (e) => change(() => { S.cols = e.target.value; }) },
+          ["Auto", "1", "2", "3", "4", "5", "6"].map((c) => h("option", { value: c, selected: S.cols === c }, c)))) : null),
+    h("div", { class: "btns", style: "margin-top:10px" },
+      h("button", { onclick: () => change(() => { const t = TPL[b.tpl]; b.gap = t.gap; b.margin = t.margin; b.radius = DEFAULT_RADIUS[b.tpl] || 0; }) }, "Domyślne szablonu"),
+      h("button", { onclick: () => change(() => { b.crop = {}; }) }, "Reset kadrów")),
+    h("div", { class: "sec" }, "Zdjęcia"),
+    h("div", { class: "btns" },
+      h("button", { onclick: () => { closeSheet(); openLibrary({ board: true }); } }, "Dodaj na planszę"),
+      h("button", { onclick: () => { fillCurrent(); } }, "Wypełnij z biblioteki"),
+      h("button", { class: "danger", onclick: () => change(() => { b.photos = []; b.crop = {}; }) }, "Wyczyść planszę")),
+    free ? h("div", { class: "sec" }, "Układ kolażu") : null,
+    free ? h("div", { class: "btns" },
+      h("button", { onclick: layoutVariant }, "Inny układ"),
+      h("button", { onclick: layoutRotate }, "Obróć o 90°"),
+      h("button", { class: b.flip ? "primary" : "", onclick: layoutFlip }, "Odbicie lustrzane")) : null,
+    h("div", { class: "sec" }, "Plansza na osi"),
+    h("div", { class: "btns" },
+      h("button", { onclick: () => moveBoard(-1), disabled: S.sel === 0 }, "← Przesuń"),
+      h("button", { onclick: () => moveBoard(1), disabled: S.sel === S.boards.length - 1 }, "Przesuń →"),
+      h("button", { onclick: duplicateBoard }, "Duplikuj"),
+      h("button", { class: "danger", onclick: deleteBoard }, "Usuń")),
+    h("div", { class: "sec" }, "Panorama – rozciągnij na kilka plansz"),
+    h("div", { class: "btns" },
+      h("button", { class: b.spread && b.spread.n === 2 ? "primary" : "", onclick: () => makeSpread(2) }, "Na 2 plansze"),
+      h("button", { class: b.spread && b.spread.n === 3 ? "primary" : "", onclick: () => makeSpread(3) }, "Na 3 plansze"),
+      b.spread ? h("button", { onclick: async () => { if (await ask("Rozłączyć?", "Zostanie pierwsza część jako zwykła plansza.", "Rozłącz")) change(unspreadRaw); } }, "Rozłącz") : null),
+  ];
+  $("#sheetBody").replaceChildren(...body.filter(Boolean));
+}
+
+// --- ustawienia ogólne
+function renderSettings() {
+  const fm = h("div", { class: "fgrid" }, FORMATS.map(([r, name, W, H], i) =>
+    h("button", { class: "fmt" + (!S.custom && S.fmt === i ? " on" : ""), onclick: () => { change(() => { S.fmt = i; S.custom = false; }); renderSettings(); } },
+      h("b", {}, r), h("small", {}, `${W}×${H}`), h("br"), h("small", {}, name))).concat([
+    h("button", { class: "fmt" + (S.custom ? " on" : ""), onclick: () => { change(() => { S.custom = true; }); renderSettings(); } }, h("b", {}, "Własny"), h("small", {}, `${S.cw}×${S.ch}`))]));
+  const num = (key, lo, hi) => h("input", { type: "number", inputmode: "numeric", min: lo, max: hi, value: S[key],
+    onchange: (e) => { const n = clamp(parseInt(e.target.value, 10) || lo, lo, hi); e.target.value = n; change(() => { S[key] = n; }); } });
+  const colors = ["#ffffff", "#000000", "#f4efe8", "#e9e4dc", "#1c1c1c", "#d8cfc4", "#c9d6df", "#f7e1d7"];
+  const colorIn = h("input", { type: "color", value: S.bg, style: "width:40px;height:34px;border:0;background:none;padding:0",
+    onchange: (e) => { change(() => { S.bg = e.target.value; }); renderSettings(); } });
+  openSheet("settings", "Ustawienia", [
+    h("div", { class: "sec" }, "Format posta"), fm,
+    S.custom ? h("div", { class: "card", style: "margin-top:8px" },
+      h("div", { class: "row" }, h("span", { class: "l" }, "Szerokość (px)"), num("cw", 100, 6000)),
+      h("div", { class: "row" }, h("span", { class: "l" }, "Wysokość (px)"), num("ch", 100, 6000))) : null,
+    h("div", { class: "sec" }, "Kolor tła i odstępów"),
+    h("div", { class: "colors" }, colors.map((c) => h("button", { class: "col" + (S.bg.toLowerCase() === c ? " on" : ""), style: `background:${c}`, "aria-label": c, onclick: () => { change(() => { S.bg = c; }); renderSettings(); } })), colorIn),
+    h("div", { class: "sec" }, "Wszystkie plansze"),
+    h("div", { class: "card" },
+      sliderRow("Rozmycie tła", S.blur, 0, 250, (n) => { S.blur = n; blurCache.clear(); }),
+      h("div", { class: "row" }, h("span", { class: "l" }, "Kolaż: zdjęć przy wypełnianiu"), num("mfill", 1, 30)),
+      h("div", { class: "row" }, h("span", { class: "l" }, "Nazwa plików"),
+        h("input", { type: "text", value: S.name, onchange: (e) => { S.name = e.target.value.trim() || "Instagram"; scheduleSave(); } }))),
+    h("div", { class: "sec" }, "Projekt"),
+    h("div", { class: "btns" },
+      h("button", { onclick: openProjects }, "Wszystkie projekty…"),
+      h("button", { onclick: createProject }, "＋ Nowy projekt"),
+      h("button", { onclick: () => undo(true), disabled: !redoStack.length }, "Ponów")),
+    h("p", { class: "hint" }, "Projekty i zdjęcia zapisują się same w pamięci tej przeglądarki na telefonie. Wersja mobilna programu „Plansze Instagram”: zdjęcia, szablony, kadrowanie, kolaże, panoramy i eksport JPG/PNG."),
+  ].filter(Boolean));
+}
+const newProjMeta = (name) => ({ id: "pr" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
+  name, created: Date.now(), updated: Date.now(), boards: 3, photos: 0, thumb: null });
+const fileSafe = (n) => n.replace(/[\\/:*?"<>|]+/g, "_").trim() || "Instagram";
+
+// wyczyszczenie wszystkiego, co dotyczy otwartego projektu (pamięć podręczna, cofanie)
+function resetSession() {
+  undoStack.length = redoStack.length = 0;
+  ui.selKey = null; ui.swap = null; ui.libSel = new Set();
+  for (const u of thumbURL.values()) URL.revokeObjectURL(u);
+  thumbURL.clear(); thumbImg.clear(); midCache.clear(); blurCache.clear();
+  updateUndoBtn();
+}
+async function restorePhotos() {
+  await Promise.all(S.library.map((id) => ensureThumb(id)));
+  const lost = S.library.filter((id) => !thumbImg.has(id));
+  if (lost.length) {            // zdjęcia, których przeglądarka nie zachowała
+    const set = new Set(lost);
+    S.library = S.library.filter((p) => !set.has(p));
+    for (const b of S.boards) { b.photos = b.photos.map((p) => (set.has(p) ? null : p)); while (b.photos.length && b.photos.at(-1) == null) b.photos.pop(); }
+    toast(`${lost.length} ${pl(lost.length, "zdjęcie zniknęło", "zdjęcia zniknęły", "zdjęć zniknęło")} z pamięci przeglądarki – dodaj je ponownie.`, true);
+  }
+}
+async function readState(id) {
+  if (id === PROJ.cur) return JSON.parse(snap());
+  try { const raw = await DB.get("kv", "state:" + id); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+}
+async function loadProject(id) {
+  const st = id === PROJ.cur ? JSON.parse(snap()) : await readState(id);
+  S = DEFAULT_STATE();
+  if (st && st.boards && st.boards.length) S = Object.assign(S, st);
+  PROJ.cur = id;
+  resetSession();
+  S.sel = clamp(S.sel | 0, 0, S.boards.length - 1);
+  renderAll();
+  await restorePhotos();
+  renderAll();
+  await saveIndex();
+}
+async function switchProject(id) {
+  if (id === PROJ.cur) { closeSheet(); return; }
+  await saveNow();
+  busy(true, "Otwieranie projektu…");
+  try { await loadProject(id); } finally { busy(false); }
+  closeSheet();
+  scrollStripToSel();
+  toast(`Otwarto „${curProject().name}”.`);
+}
+async function createProject() {
+  let n = PROJ.list.length + 1;
+  while (PROJ.list.some((p) => p.name === `Projekt ${n}`)) n++;
+  const name = await askText("Nowy projekt", "Np. „Wakacje”, „Klient X”.", `Projekt ${n}`, "Utwórz");
+  if (name == null) return;
+  await saveNow();
+  const keep = { fmt: S.fmt, custom: S.custom, cw: S.cw, ch: S.ch, bg: S.bg, blur: S.blur, cols: S.cols, mfill: S.mfill };
+  const p = newProjMeta(name);
+  PROJ.list.unshift(p);
+  PROJ.cur = p.id;
+  S = Object.assign(DEFAULT_STATE(), keep, { name: fileSafe(name) });
+  resetSession();
+  renderAll();
+  await saveNow();
+  closeSheet();
+  toast(`Utworzono projekt „${name}”. Format i tło są takie jak w poprzednim.`);
+}
+async function renameProject(p) {
+  const name = await askText("Zmień nazwę", "", p.name, "Zapisz");
+  if (name == null || name === p.name) return;
+  const old = p.name;
+  p.name = name;
+  if (p.id === PROJ.cur && (S.name === fileSafe(old) || S.name === "Instagram")) { S.name = fileSafe(name); await saveNow(); }
+  else await saveIndex();
+  renderHeader();
+  renderProjects();
+}
+async function duplicateProject(p) {
+  await saveNow();
+  const st = await readState(p.id);
+  if (!st) return toast("Nie udało się odczytać projektu.", true);
+  const np = newProjMeta(`${p.name} (kopia)`);
+  Object.assign(np, { boards: p.boards, photos: p.photos, thumb: p.thumb });
+  try { await DB.put("kv", "state:" + np.id, JSON.stringify(st)); } catch (e) { return toast("Brak miejsca w pamięci przeglądarki.", true); }
+  PROJ.list.splice(PROJ.list.indexOf(p) + 1, 0, np);
+  await saveIndex();
+  renderProjects();
+  toast("Projekt zduplikowany – zdjęcia są wspólne, nie zajmują dodatkowego miejsca.");
+}
+async function deleteProject(p) {
+  if (!(await ask(`Usunąć „${p.name}”?`, `Projekt i jego zdjęcia (${p.photos || 0}) zostaną trwale usunięte z tego urządzenia. Tego nie da się cofnąć.`, "Usuń", true))) return;
+  PROJ.list = PROJ.list.filter((x) => x !== p);
+  DB.del("kv", "state:" + p.id);
+  if (p.id === PROJ.cur) {
+    if (!PROJ.list.length) PROJ.list.push(newProjMeta("Mój projekt"));
+    PROJ.cur = null;
+    await loadProject(PROJ.list[0].id);
+  }
+  await saveIndex();
+  await gcBlobs();
+  renderProjects();
+  toast(`Usunięto projekt „${p.name}”.`);
+}
+// usuwa z pamięci zdjęcia, których nie używa już żaden projekt
+async function gcBlobs() {
+  try {
+    const keys = await DB.op("blobs", "readonly", (st) => st.getAllKeys());
+    if (!keys || !keys.length) return;
+    const used = new Set();
+    for (const p of PROJ.list) { const st = await readState(p.id); if (st && st.library) st.library.forEach((x) => used.add(x)); }
+    for (const snapS of [...undoStack, ...redoStack]) { try { JSON.parse(snapS).library.forEach((x) => used.add(x)); } catch (e) { /* pomiń */ } }
+    for (const k of keys) if (!used.has(k)) { await DB.del("blobs", k); mem.delete(k); }
+  } catch (e) { /* bez sprzątania */ }
+}
+function fmtWhen(t) {
+  const d = new Date(t), now = new Date();
+  const hm = d.toLocaleTimeString("pl-PL", { hour: "2-digit", minute: "2-digit" });
+  const day = (x) => new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+  const diff = Math.round((day(now) - day(d)) / 864e5);
+  if (diff === 0) return `dziś ${hm}`;
+  if (diff === 1) return `wczoraj ${hm}`;
+  return d.toLocaleDateString("pl-PL", { day: "numeric", month: "short", year: d.getFullYear() === now.getFullYear() ? undefined : "numeric" });
+}
+async function openProjects() {
+  await saveNow();
+  openSheet("projects", "Projekty", [], h("button", { class: "primary", onclick: createProject }, "＋ Nowy"));
+  renderProjects();
+}
+function renderProjects() {
+  if (openSheetName !== "projects") return;
+  const list = PROJ.list.slice().sort((a, z) => (z.id === PROJ.cur) - (a.id === PROJ.cur) || z.updated - a.updated);
+  $("#sheetBody").replaceChildren(
+    h("div", { class: "plist" }, list.map((p) => h("div", { class: "prow" + (p.id === PROJ.cur ? " on" : "") },
+      h("button", { class: "pmain", onclick: () => switchProject(p.id) },
+        p.thumb ? h("img", { src: p.thumb, alt: "" }) : h("span", { class: "noimg" }, "▦"),
+        h("span", { class: "pinfo" },
+          h("b", {}, p.name, p.id === PROJ.cur ? h("i", { class: "open" }, "otwarty") : null),
+          h("small", {}, `${p.boards || 0} ${pl(p.boards || 0, "plansza", "plansze", "plansz")} · ${p.photos || 0} ${pl(p.photos || 0, "zdjęcie", "zdjęcia", "zdjęć")}`),
+          h("small", {}, fmtWhen(p.updated)))),
+      h("button", { class: "icon pmore", "aria-label": "Więcej", onclick: () => menu(p.name, "", [
+        { label: "Zmień nazwę", fn: () => renameProject(p) },
+        { label: "Duplikuj", note: "kopia z tymi samymi zdjęciami", fn: () => duplicateProject(p) },
+        { label: "Usuń projekt", note: "razem z jego zdjęciami", fn: () => deleteProject(p) },
+      ]) }, "⋯")))),
+    h("p", { class: "hint" }, "Każdy projekt ma własne plansze, bibliotekę zdjęć i ustawienia. Wszystko zapisuje się samo na tym urządzeniu."));
+}
+
+// ---------------------------------------------------------------- eksport
+async function fullImage(id, needW, needH, z) {
+  const rec = await blobGet(id);
+  if (!rec) return null;
+  const url = URL.createObjectURL(rec.orig);
+  try {
+    let im;
+    try { im = await loadImg(url); } catch (e) { im = await loadImg(URL.createObjectURL(rec.mid)); }
+    const [iw, ih] = dims(im);
+    const s = Math.min(1, Math.max(needW / iw, needH / ih) * z * 1.02);
+    if (s > 0.92) return im;                            // prawie pełny rozmiar: bez pośredniego skalowania
+    const c = document.createElement("canvas");          // pomniejszenie od razu – mniej pamięci na telefonie
+    c.width = Math.max(1, Math.round(iw * s)); c.height = Math.max(1, Math.round(ih * s));
+    const x = c.getContext("2d");
+    x.imageSmoothingQuality = "high";
+    x.drawImage(im, 0, 0, c.width, c.height);
+    im.src = "";
+    return c;
+  } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
+}
+async function renderFull(b, type) {
+  const [W, H] = canvasSize();
+  const imgs = new Map();
+  for (const Sl of safeSlots(b)) {
+    if (!Sl.path) continue;
+    const w = Sl.cell[2] - Sl.cell[0], hh = Sl.cell[3] - Sl.cell[1];
+    const z = Sl.z * (Sl.t === "blur" ? BLUR_OVER : 1);
+    const prev = imgs.get(Sl.path);
+    const need = Math.max(w, hh) * z;
+    if (!prev || prev.need < need) imgs.set(Sl.path, { img: await fullImage(Sl.path, w, hh, z), need });
+  }
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  drawBoard(x, b, 0, 0, 1, { getImg: (id) => (imgs.get(id) || {}).img || null });
+  if (b.bw) toGray(x, 0, 0, W, H);
+  imgs.clear();
+  const blob = await new Promise((res) => c.toBlob(res, type === "png" ? "image/png" : "image/jpeg", 0.95));
+  c.width = c.height = 1;
+  return blob;
+}
+let exportFmt = "jpg", exportWhich = "all";
+function openExport() {
+  const opt = (val, cur_, set, label) => h("button", { class: "fmt" + (cur_ === val ? " on" : ""), onclick: () => { set(val); openExport(); } }, h("b", {}, label));
+  openSheet("export", "Eksport", [
+    h("div", { class: "sec" }, "Format"),
+    h("div", { class: "fgrid", style: "grid-template-columns:1fr 1fr" }, opt("jpg", exportFmt, (v) => (exportFmt = v), "JPG"), opt("png", exportFmt, (v) => (exportFmt = v), "PNG")),
+    h("div", { class: "sec" }, "Które plansze"),
+    h("div", { class: "fgrid", style: "grid-template-columns:1fr 1fr" }, opt("all", exportWhich, (v) => (exportWhich = v), `Wszystkie (${S.boards.length})`), opt("cur", exportWhich, (v) => (exportWhich = v), `Tylko ${S.sel + 1}.`)),
+    h("button", { class: "grad", style: "width:100%;margin-top:18px;padding:14px", onclick: runExport }, "Eksportuj"),
+    h("p", { class: "hint" }, `Pełna rozdzielczość ${canvasSize().join(" × ")} px. Gotowe pliki zapiszesz w galerii albo udostępnisz prosto do Instagrama.`),
+  ]);
+}
+let lastResults = [];
+async function runExport() {
+  const which = exportWhich === "all" ? S.boards.map((_, i) => i) : [S.sel];
+  const out = [];
+  busy(true, "Eksport plansz…");
+  try {
+    for (let k = 0; k < which.length; k++) {
+      const i = which[k];
+      busyProgress(k / which.length, `Plansza ${i + 1} z ${S.boards.length}`);
+      await sleep(16);
+      const blob = await renderFull(S.boards[i], exportFmt);
+      const name = `${(S.name || "Instagram").replace(/[\\/:*?"<>|]+/g, "_")}_${String(i + 1).padStart(2, "0")}.${exportFmt}`;
+      out.push({ name, blob, url: URL.createObjectURL(blob) });
+    }
+  } catch (e) {
+    busy(false);
+    toast("Eksport się nie udał: " + (e.message || e), true);
+    return;
+  }
+  busy(false);
+  for (const r of lastResults) URL.revokeObjectURL(r.url);
+  lastResults = out;
+  showResults();
+}
+function showResults() {
+  const files = lastResults.map((r) => new File([r.blob], r.name, { type: r.blob.type }));
+  const canShare = !!(navigator.canShare && navigator.canShare({ files }));
+  openSheet("results", "Gotowe", [
+    h("div", { class: "btns", style: "margin-bottom:12px" },
+      canShare ? h("button", { class: "grad", onclick: () => shareFiles(files) }, "Udostępnij / zapisz w Zdjęciach") : null,
+      h("button", { class: canShare ? "" : "primary", onclick: () => saveAll() }, lastResults.length > 1 ? "Pobierz wszystkie" : "Pobierz")),
+    h("p", { class: "hint", style: "margin-top:0" }, "Możesz też przytrzymać palec na planszy i wybrać „Zapisz w Zdjęciach” / „Pobierz obraz”."),
+    h("div", { class: "results" }, lastResults.map((r, i) => h("figure", {},
+      h("img", { src: r.url, alt: r.name }),
+      h("figcaption", {}, h("span", {}, r.name), h("button", { onclick: () => saveOne(i) }, "Zapisz"))))),
+  ]);
+}
+async function shareFiles(files, quiet = false) {
+  try { await navigator.share({ files, title: S.name }); return true; }
+  catch (e) {
+    if (e && e.name === "AbortError") return true;
+    if (!quiet) toast("Udostępnianie niedostępne tutaj – użyj „Pobierz” albo przytrzymaj planszę.", true);
+    return false;
+  }
+}
+async function downloadsApi() {
+  try { return window.claude && window.claude.use ? await window.claude.use("downloads") : null; } catch (e) { return null; }
+}
+async function saveOne(i) {
+  const r = lastResults[i];
+  const f = new File([r.blob], r.name, { type: r.blob.type });
+  if (navigator.canShare && navigator.canShare({ files: [f] }) && /iPhone|iPad|Android/i.test(navigator.userAgent)) {
+    if (await shareFiles([f], true)) return;
+  }
+  const dl = await downloadsApi();
+  if (dl) {
+    try { await dl.save({ filename: r.name, data: r.blob }); return; } catch (e) { /* odmowa – zwykłe pobieranie */ }
+  }
+  const a = h("a", { href: r.url, download: r.name });
+  document.body.append(a); a.click(); a.remove();
+}
+async function saveAll() { for (let i = 0; i < lastResults.length; i++) { await saveOne(i); await sleep(400); } }
+
+// ---------------------------------------------------------------- drobne: dialog, komunikaty, postęp
+function ask(title, text, ok = "OK", danger = false) {
+  return new Promise((res) => {
+    const d = $("#dlg");
+    const done = (v) => { d.classList.remove("on"); res(v); };
+    d.onclick = null;
+    d.replaceChildren(h("div", { class: "box" }, h("h3", {}, title), h("p", {}, text),
+      h("div", { class: "btns" }, h("button", { onclick: () => done(false) }, "Anuluj"), h("button", { class: danger ? "danger" : "primary", onclick: () => done(true) }, ok))));
+    d.classList.add("on");
+  });
+}
+function askText(title, text, value = "", ok = "OK") {
+  return new Promise((res) => {
+    const d = $("#dlg");
+    const inp = h("input", { type: "text", value, maxlength: 60, enterkeyhint: "done" });
+    const done = (v) => { d.classList.remove("on"); res(v); };
+    const submit = () => { const v = inp.value.trim(); if (v) done(v); else inp.focus(); };
+    inp.addEventListener("keydown", (e) => { if (e.key === "Enter") submit(); });
+    d.onclick = null;
+    d.replaceChildren(h("div", { class: "box" }, h("h3", {}, title), text ? h("p", {}, text) : null, inp,
+      h("div", { class: "btns" }, h("button", { onclick: () => done(null) }, "Anuluj"), h("button", { class: "primary", onclick: submit }, ok))));
+    d.classList.add("on");
+    setTimeout(() => { inp.focus(); inp.select(); }, 50);
+  });
+}
+let toastTimer = null;
+function toast(text, warn = false, action = null) {
+  const t = $("#toast");
+  t.replaceChildren(h("span", {}, text));
+  if (action) t.append(h("button", { onclick: () => { t.classList.remove("on"); action.fn(); } }, action.label));
+  t.classList.toggle("warn", !!warn);
+  t.classList.toggle("act", !!action);
+  t.classList.add("on");
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove("on"), action ? 6000 : warn ? 4200 : 2600);
+}
+function menu(title, text, items) {
+  const d = $("#dlg");
+  const close = () => d.classList.remove("on");
+  d.onclick = (e) => { if (e.target === d) close(); };
+  d.replaceChildren(h("div", { class: "box menu" }, h("h3", {}, title), text ? h("p", {}, text) : null,
+    items.map((it) => h("button", { class: "mi", onclick: () => { close(); it.fn(); } }, h("b", {}, it.label), it.note ? h("small", {}, it.note) : null))));
+  d.classList.add("on");
+}
+function busy(on, text = "") {
+  $("#busy").classList.toggle("on", on);
+  if (on) { $("#busyText").textContent = text; busyProgress(0, ""); }
+}
+function busyProgress(f, sub) { $("#busyBar").style.width = Math.round(f * 100) + "%"; $("#busySub").textContent = sub; }
+
+// ---------------------------------------------------------------- start
+async function start() {
+  $("#undo").innerHTML = svg("undo");
+  $("#undo").onclick = () => undo();
+  $("#exportBtn").onclick = openExport;
+  const tabs = [["tpl", "Szablon", () => openTpl("set")], ["photos", "Zdjęcia", () => openLibrary(null)],
+    ["board", "Plansza", () => { openSheet("board", "Plansza", []); renderBoardSheet(); }], ["cog", "Ustawienia", renderSettings]];
+  $("#tabs").replaceChildren(...tabs.map(([ic, label, fn]) => h("button", { onclick: fn, html: svg(ic === "photos" ? "photos" : ic) + `<span>${label}</span>` })));
+  $("#scrim").onclick = closeSheet;
+  $("#sheetClose").onclick = closeSheet;
+  window.addEventListener("resize", () => { drawPreview(); });
+  document.addEventListener("keydown", (e) => {
+    if (e.target.tagName === "INPUT") return;
+    if (e.key === "ArrowLeft") selectBoard(S.sel - 1);
+    else if (e.key === "ArrowRight") selectBoard(S.sel + 1);
+    else if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "z") { e.preventDefault(); undo(e.shiftKey); }
+    else if (e.key === "Escape") closeSheet();
+  });
+  $("#projBtn").onclick = openProjects;
+  // lista projektów (+ przeniesienie starego, pojedynczego projektu)
+  let list = null;
+  try { const raw = await DB.get("kv", "projects"); if (raw) list = JSON.parse(raw); } catch (e) { /* pusto */ }
+  if (!Array.isArray(list) || !list.length) {
+    const p = newProjMeta("Mój projekt");
+    try {
+      const old = await DB.get("kv", "state");
+      if (old) {
+        await DB.put("kv", "state:" + p.id, old);
+        const st = JSON.parse(old);
+        if (st.name && st.name !== "Instagram") p.name = st.name;
+        p.boards = (st.boards || []).length; p.photos = (st.library || []).length;
+        await DB.del("kv", "state");
+      }
+    } catch (e) { /* nowy */ }
+    list = [p];
+  }
+  PROJ.list = list;
+  let curId = null;
+  try { curId = await DB.get("kv", "current"); } catch (e) { /* pusto */ }
+  if (!list.some((x) => x.id === curId)) curId = list[0].id;
+  await loadProject(curId);
+  await saveNow();
+  gcBlobs();
+  if (!S.library.length) setTimeout(() => toast("Zacznij od „Zdjęcia” → Dodaj z telefonu, albo stuknij okienko na planszy."), 600);
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(() => {});
+}
+start();
+
+</script>
+</body>
+</html>
