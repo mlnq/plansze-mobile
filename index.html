@@ -815,8 +815,8 @@ function midImg(id) {
 
 // filmy w podglądzie: jeden element <video> na film, grają tylko te z bieżącej planszy
 const vidCache = new Map();    // id -> HTMLVideoElement
-const VID_MAX = 8;
-let vidRaf = 0;
+const VID_MAX = 3;
+let vidRaf = 0, exporting = false;   // w trakcie eksportu podgląd stoi – jeden dekoder na film
 function videoEl(id) {
   let v = vidCache.get(id);
   if (!v) {
@@ -852,7 +852,7 @@ function boardDuration(b) {
   return clamp(b.dur ?? auto, MIN_DUR, MAX_DUR);
 }
 function syncPreviewVideos() {
-  const want = new Set(document.hidden ? [] : boardVideos(cur()));
+  const want = new Set(document.hidden || exporting ? [] : boardVideos(cur()));
   for (const [id, v] of vidCache) if (!want.has(id)) { v.pause(); if (vidCache.size > VID_MAX) dropVideo(id); }
   for (const id of want) {
     videoEl(id);
@@ -867,7 +867,7 @@ function syncPreviewVideos() {
 // pętla podglądu: pilnuje przyciętego fragmentu i odświeża płótno
 function videoTick() {
   vidRaf = 0;
-  const b = cur(), ids = document.hidden ? [] : boardVideos(b);
+  const b = cur(), ids = document.hidden || exporting ? [] : boardVideos(b);
   if (!ids.length) return;
   for (const id of ids) {
     const v = vidCache.get(id);
@@ -907,7 +907,8 @@ function videoPoster(f) {
       if (!v.videoWidth || !isFinite(v.duration)) return fail("Nie udało się odczytać filmu");
       v.currentTime = Math.min(0.5, v.duration / 2);
     };
-    v.onseeked = () => {
+    v.onseeked = async () => {
+      if (v.readyState < 2) await new Promise((r) => { v.onloadeddata = r; v.oncanplay = r; });   // Safari: seeked przed klatką
       clearTimeout(timer);
       res({ el: v, w: v.videoWidth, h: v.videoHeight, dur: v.duration, done: () => { v.removeAttribute("src"); v.load(); URL.revokeObjectURL(url); } });
     };
@@ -2015,6 +2016,7 @@ async function loadProject(id) {
   const st = id === PROJ.cur ? JSON.parse(snap()) : await readState(id);
   S = DEFAULT_STATE();
   if (st && st.boards && st.boards.length) S = Object.assign(S, st);
+  for (const b of S.boards) { b.trim ||= {}; if (b.dur === undefined) b.dur = null; }   // projekty sprzed filmów
   PROJ.cur = id;
   resetSession();
   S.sel = clamp(S.sel | 0, 0, S.boards.length - 1);
@@ -2191,7 +2193,11 @@ async function exportVideo(id, a) {
   await new Promise((res, rej) => {
     const timer = setTimeout(() => rej(new Error("Nie udało się odczytać filmu")), 15000);
     v.onerror = () => { clearTimeout(timer); rej(new Error("Nie udało się odczytać filmu")); };
-    v.onloadeddata = () => { v.onseeked = () => { clearTimeout(timer); res(); }; v.currentTime = a; };
+    v.onseeked = async () => {
+      if (v.readyState < 2) await new Promise((r) => { v.onloadeddata = r; v.oncanplay = r; });
+      clearTimeout(timer); res();
+    };
+    v.onloadedmetadata = () => { v.currentTime = a; };   // Safari bez play() często nie wysyła loadeddata
   });
   return v;
 }
@@ -2203,7 +2209,8 @@ async function recordBoard(b, onProgress) {
   const D = boardDuration(b);
   const imgs = await fullImages(b);
   const vids = new Map();
-  let stream = null;
+  let stream = null, lock = null, onHide = null;
+  const hideH = () => onHide && onHide();
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
   const x = c.getContext("2d");
@@ -2217,11 +2224,19 @@ async function recordBoard(b, onProgress) {
     const chunks = [];
     rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
     const stopped = new Promise((res) => { rec.onstop = res; });
-    await Promise.all([...vids.values()].map((v) => v.play()));
+    try { await Promise.all([...vids.values()].map((v) => v.play())); }
+    catch (e) {
+      if (e && e.name === "NotAllowedError") throw new Error("Telefon zablokował odtwarzanie filmu – wyłącz tryb niskiego zużycia energii i spróbuj ponownie.");
+      throw e;
+    }
+    try { lock = navigator.wakeLock ? await navigator.wakeLock.request("screen") : null; } catch (e) { lock = null; }
     rec.start(1000);
     const t0 = performance.now();
-    await new Promise((res) => {
+    await new Promise((res, rej) => {
+      onHide = () => { if (document.hidden) { onHide = null; rej(new Error("Eksport filmu przerwany – nie wychodź z aplikacji i nie blokuj ekranu podczas zapisu.")); } };
+      document.addEventListener("visibilitychange", hideH);
       const tick = () => {
+        if (!onHide) return;
         const el = (performance.now() - t0) / 1000;
         for (const [id, v] of vids) {
           const t = trimOf(b, id);
@@ -2229,14 +2244,17 @@ async function recordBoard(b, onProgress) {
         }
         draw();
         onProgress(Math.min(1, el / D), D);
-        if (el >= D) res(); else requestAnimationFrame(tick);
+        if (el >= D) { onHide = null; res(); } else requestAnimationFrame(tick);
       };
       requestAnimationFrame(tick);
-    });
+    }).catch(async (e) => { rec.stop(); await stopped; throw e; });
     rec.stop();
     await stopped;
     return new Blob(chunks, { type: mime.split(";")[0] });
   } finally {
+    onHide = null;
+    document.removeEventListener("visibilitychange", hideH);
+    if (lock) lock.release().catch(() => {});
     if (stream) stream.getTracks().forEach((t) => t.stop());
     for (const v of vids.values()) { v.pause(); URL.revokeObjectURL(v.src); v.removeAttribute("src"); v.load(); }
     imgs.clear();
@@ -2262,6 +2280,7 @@ async function runExport() {
   const which = exportWhich === "all" ? S.boards.map((_, i) => i) : [S.sel];
   const out = [], errs = new Set();
   busy(true, "Eksport plansz…");
+  exporting = true; syncPreviewVideos();
   for (let k = 0; k < which.length; k++) {
     const i = which[k], b = S.boards[i];
     busyProgress(k / which.length, `Plansza ${i + 1} z ${S.boards.length}`);
@@ -2277,6 +2296,7 @@ async function runExport() {
     } catch (e) { errs.add(e.message || String(e)); }
   }
   busy(false);
+  exporting = false; syncPreviewVideos();
   if (errs.size) toast("Eksport się nie udał: " + [...errs].join(" "), true);
   if (!out.length) return;
   for (const r of lastResults) URL.revokeObjectURL(r.url);

@@ -225,4 +225,79 @@ export default {
     assert.deepEqual(r.names.map((n) => n.split(".").pop()), ["jpg"]);
     assert.match(r.toast, /nie umie zapisać filmu/);
   },
+
+  // ---------------------------------------------------------------- poprawki po przeglądzie
+  async old_spread_project_editable(page, { importFixture }) {
+    const ph = await importFixture(page, "photo.jpg");
+    const r = await page.evaluate((ph) => {
+      // plansze zapisane przed wersją z filmami: bez trim/dur
+      const mk = (i) => { const b = newBoard("pano"); delete b.trim; delete b.dur; b.photos = [ph]; b.spread = { id: "s1", i, n: 2 }; return b; };
+      S.boards = [mk(0), mk(1)]; S.sel = 0;
+      const st = JSON.parse(snap());
+      return loadProject(PROJ.cur).then(() => {
+        try { change(() => { cur().gap = 33; }); return { ok: true, other: S.boards[1].gap }; }
+        catch (e) { return { ok: false, err: e.message }; }
+      });
+    }, ph);
+    assert.ok(r.ok, "edycja rzuca: " + r.err);
+    assert.equal(r.other, 33, "druga część panoramy nie zsynchronizowana");
+  },
+
+  async export_not_allowed_message(page, { importFixture }) {
+    const vid = await importFixture(page);
+    const t = await page.evaluate(async (vid) => {
+      const b = newBoard("full"); setPhoto(b, 0, vid); b.dur = 1;
+      S.boards = [b]; S.sel = 0; renderAll();
+      HTMLMediaElement.prototype.play = function () { return Promise.reject(new DOMException("The request is not allowed by the user agent", "NotAllowedError")); };
+      exportWhich = "all";
+      await runExport();
+      return $("#toast").textContent;
+    }, vid);
+    assert.match(t, /niskiego zużycia energii/);
+    assert.ok(!/not allowed/i.test(t), "angielski komunikat w toaście");
+  },
+
+  async export_aborts_when_hidden(page, { importFixture }) {
+    const vid = await importFixture(page);
+    const r = await page.evaluate(async (vid) => {
+      const b = newBoard("full"); setPhoto(b, 0, vid); b.dur = 4;
+      S.boards = [b]; S.sel = 0;
+      exportWhich = "all";
+      lastResults = [];
+      const p = runExport();
+      await new Promise((res) => setTimeout(res, 1200));
+      Object.defineProperty(document, "hidden", { configurable: true, get: () => true });
+      document.dispatchEvent(new Event("visibilitychange"));
+      await p;
+      return { n: lastResults.length, toast: $("#toast").textContent };
+    }, vid);
+    assert.equal(r.n, 0, "zapisano niepełny film");
+    assert.match(r.toast, /przerwany/);
+  },
+
+  async preview_paused_during_export(page, { importFixture }) {
+    const vid = await importFixture(page);
+    await placeOn(page, vid);
+    await wait(1000);
+    const paused = await page.evaluate(async (vid) => {
+      cur().dur = 2;
+      exportWhich = "cur";
+      const p = runExport();
+      await new Promise((res) => setTimeout(res, 1000));
+      const during = videoEl(vid).paused;
+      await p;
+      return during;
+    }, vid);
+    assert.equal(paused, true, "podgląd gra w trakcie eksportu");
+  },
+
+  async export_video_ready_frame(page, { importFixture }) {
+    const vid = await importFixture(page);
+    const r = await page.evaluate(async (vid) => {
+      const v = await exportVideo(vid, 1);
+      return { rs: v.readyState, t: v.currentTime };
+    }, vid);
+    assert.ok(r.rs >= 2, "brak klatki po przewinięciu: readyState " + r.rs);
+    near(r.t, 0.95, 1.05, "currentTime");
+  },
 };
