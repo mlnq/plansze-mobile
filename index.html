@@ -106,7 +106,7 @@ nav#tabs button:active{color:var(--text)}
 .col.on{border-color:var(--blue);box-shadow:0 0 0 2px var(--panel) inset}
 .results{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 .results figure{margin:0}
-.results img{width:100%;border-radius:6px;display:block;-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
+.results img,.results video{width:100%;border-radius:6px;display:block;-webkit-user-select:auto;user-select:auto;-webkit-touch-callout:default}
 .results figcaption{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--mute);margin-top:4px}
 .results figcaption span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .results figcaption button{padding:5px 10px;font-size:12px}
@@ -2149,17 +2149,22 @@ async function fullImage(id, needW, needH, z) {
     return c;
   } finally { setTimeout(() => URL.revokeObjectURL(url), 1000); }
 }
-async function renderFull(b, type) {
-  const [W, H] = canvasSize();
+// zdjęcia planszy w rozdzielczości potrzebnej do eksportu: id -> { img, need }
+async function fullImages(b) {
   const imgs = new Map();
   for (const Sl of safeSlots(b)) {
-    if (!Sl.path) continue;
+    if (!Sl.path || isVideo(Sl.path)) continue;
     const w = Sl.cell[2] - Sl.cell[0], hh = Sl.cell[3] - Sl.cell[1];
     const z = Sl.z * (Sl.t === "blur" ? BLUR_OVER : 1);
     const prev = imgs.get(Sl.path);
     const need = Math.max(w, hh) * z;
     if (!prev || prev.need < need) imgs.set(Sl.path, { img: await fullImage(Sl.path, w, hh, z), need });
   }
+  return imgs;
+}
+async function renderFull(b, type) {
+  const [W, H] = canvasSize();
+  const imgs = await fullImages(b);
   const c = document.createElement("canvas");
   c.width = W; c.height = H;
   const x = c.getContext("2d");
@@ -2170,6 +2175,75 @@ async function renderFull(b, type) {
   c.width = c.height = 1;
   return blob;
 }
+// ---------------------------------------------------------------- eksport filmu (MP4)
+const VIDEO_MIMES = ["video/mp4;codecs=avc1.640028", "video/mp4;codecs=avc1", "video/mp4", "video/webm;codecs=vp9", "video/webm"];
+function pickVideoMime() {
+  if (typeof MediaRecorder !== "function" || !HTMLCanvasElement.prototype.captureStream) return null;
+  return VIDEO_MIMES.find((t) => MediaRecorder.isTypeSupported(t)) || null;
+}
+// świeży <video> do nagrywania (niezależny od podglądu), ustawiony na początku fragmentu
+async function exportVideo(id, a) {
+  const rec = await blobGet(id);
+  if (!rec) throw new Error("Brak filmu w pamięci – dodaj go ponownie.");
+  const v = document.createElement("video");
+  v.muted = true; v.playsInline = true; v.preload = "auto";
+  v.src = URL.createObjectURL(rec.orig);
+  await new Promise((res, rej) => {
+    const timer = setTimeout(() => rej(new Error("Nie udało się odczytać filmu")), 15000);
+    v.onerror = () => { clearTimeout(timer); rej(new Error("Nie udało się odczytać filmu")); };
+    v.onloadeddata = () => { v.onseeked = () => { clearTimeout(timer); res(); }; v.currentTime = a; };
+  });
+  return v;
+}
+// nagrywa planszę w czasie rzeczywistym: filmy grają od a, przy b wracają do a, przez boardDuration(b) s
+async function recordBoard(b, onProgress) {
+  const mime = pickVideoMime();
+  if (!mime) throw new Error("Ta przeglądarka nie umie zapisać filmu.");
+  const [W, H] = canvasSize();
+  const D = boardDuration(b);
+  const imgs = await fullImages(b);
+  const vids = new Map();
+  let stream = null;
+  const c = document.createElement("canvas");
+  c.width = W; c.height = H;
+  const x = c.getContext("2d");
+  try {
+    for (const id of boardVideos(b)) vids.set(id, await exportVideo(id, trimOf(b, id).a));
+    const getImg = (id) => vids.get(id) || (imgs.get(id) || {}).img || null;
+    const draw = () => { drawBoard(x, b, 0, 0, 1, { getImg }); if (b.bw) toGray(x, 0, 0, W, H); };
+    draw();
+    stream = c.captureStream(30);
+    const rec = new MediaRecorder(stream, { mimeType: mime, videoBitsPerSecond: 8_000_000 });
+    const chunks = [];
+    rec.ondataavailable = (e) => { if (e.data && e.data.size) chunks.push(e.data); };
+    const stopped = new Promise((res) => { rec.onstop = res; });
+    await Promise.all([...vids.values()].map((v) => v.play()));
+    rec.start(1000);
+    const t0 = performance.now();
+    await new Promise((res) => {
+      const tick = () => {
+        const el = (performance.now() - t0) / 1000;
+        for (const [id, v] of vids) {
+          const t = trimOf(b, id);
+          if (v.ended || v.currentTime >= t.b - 0.03) { v.currentTime = t.a; if (v.paused) v.play().catch(() => {}); }
+        }
+        draw();
+        onProgress(Math.min(1, el / D), D);
+        if (el >= D) res(); else requestAnimationFrame(tick);
+      };
+      requestAnimationFrame(tick);
+    });
+    rec.stop();
+    await stopped;
+    return new Blob(chunks, { type: mime.split(";")[0] });
+  } finally {
+    if (stream) stream.getTracks().forEach((t) => t.stop());
+    for (const v of vids.values()) { v.pause(); URL.revokeObjectURL(v.src); v.removeAttribute("src"); v.load(); }
+    imgs.clear();
+    c.width = c.height = 1;
+  }
+}
+
 let exportFmt = "jpg", exportWhich = "all";
 function openExport() {
   const opt = (val, cur_, set, label) => h("button", { class: "fmt" + (cur_ === val ? " on" : ""), onclick: () => { set(val); openExport(); } }, h("b", {}, label));
@@ -2180,28 +2254,31 @@ function openExport() {
     h("div", { class: "fgrid", style: "grid-template-columns:1fr 1fr" }, opt("all", exportWhich, (v) => (exportWhich = v), `Wszystkie (${S.boards.length})`), opt("cur", exportWhich, (v) => (exportWhich = v), `Tylko ${S.sel + 1}.`)),
     h("button", { class: "grad", style: "width:100%;margin-top:18px;padding:14px", onclick: runExport }, "Eksportuj"),
     h("p", { class: "hint" }, `Pełna rozdzielczość ${canvasSize().join(" × ")} px. Gotowe pliki zapiszesz w galerii albo udostępnisz prosto do Instagrama.`),
+    S.boards.some((b) => boardVideos(b).length) ? h("p", { class: "hint" }, "Plansze z filmem zapiszą się jako MP4 – eksport trwa tyle, ile film.") : null,
   ]);
 }
 let lastResults = [];
 async function runExport() {
   const which = exportWhich === "all" ? S.boards.map((_, i) => i) : [S.sel];
-  const out = [];
+  const out = [], errs = new Set();
   busy(true, "Eksport plansz…");
-  try {
-    for (let k = 0; k < which.length; k++) {
-      const i = which[k];
-      busyProgress(k / which.length, `Plansza ${i + 1} z ${S.boards.length}`);
-      await sleep(16);
-      const blob = await renderFull(S.boards[i], exportFmt);
-      const name = `${(S.name || "Instagram").replace(/[\\/:*?"<>|]+/g, "_")}_${String(i + 1).padStart(2, "0")}.${exportFmt}`;
+  for (let k = 0; k < which.length; k++) {
+    const i = which[k], b = S.boards[i];
+    busyProgress(k / which.length, `Plansza ${i + 1} z ${S.boards.length}`);
+    await sleep(16);
+    try {
+      let blob, ext = exportFmt;
+      if (boardVideos(b).length) {
+        blob = await recordBoard(b, (f, D) => busyProgress((k + f) / which.length, `Plansza ${i + 1} z ${S.boards.length} – film ${Math.round(f * D)}/${Math.round(D)} s`));
+        ext = /mp4/.test(blob.type) ? "mp4" : "webm";
+      } else blob = await renderFull(b, exportFmt);
+      const name = `${(S.name || "Instagram").replace(/[\\/:*?"<>|]+/g, "_")}_${String(i + 1).padStart(2, "0")}.${ext}`;
       out.push({ name, blob, url: URL.createObjectURL(blob) });
-    }
-  } catch (e) {
-    busy(false);
-    toast("Eksport się nie udał: " + (e.message || e), true);
-    return;
+    } catch (e) { errs.add(e.message || String(e)); }
   }
   busy(false);
+  if (errs.size) toast("Eksport się nie udał: " + [...errs].join(" "), true);
+  if (!out.length) return;
   for (const r of lastResults) URL.revokeObjectURL(r.url);
   lastResults = out;
   showResults();
@@ -2215,7 +2292,7 @@ function showResults() {
       h("button", { class: canShare ? "" : "primary", onclick: () => saveAll() }, lastResults.length > 1 ? "Pobierz wszystkie" : "Pobierz")),
     h("p", { class: "hint", style: "margin-top:0" }, "Możesz też przytrzymać palec na planszy i wybrać „Zapisz w Zdjęciach” / „Pobierz obraz”."),
     h("div", { class: "results" }, lastResults.map((r, i) => h("figure", {},
-      h("img", { src: r.url, alt: r.name }),
+      /^video\//.test(r.blob.type) ? h("video", { src: r.url, controls: true, muted: true, playsinline: true, loop: true }) : h("img", { src: r.url, alt: r.name }),
       h("figcaption", {}, h("span", {}, r.name), h("button", { onclick: () => saveOne(i) }, "Zapisz"))))),
   ]);
 }

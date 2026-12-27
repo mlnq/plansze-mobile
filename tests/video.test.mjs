@@ -1,4 +1,8 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { writeFileSync, mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import path from "node:path";
 
 const wait = (ms) => new Promise((r) => setTimeout(r, ms));
 // wstawia film na bieżącą planszę o danym szablonie (okienko 0)
@@ -7,6 +11,16 @@ const placeOn = (page, id, tpl = "full") => page.evaluate((id, tpl) => {
   setPhoto(cur(), 0, id);
   renderAll();
 }, id, tpl);
+// zapisuje blob wyniku eksportu na dysk i zwraca ffprobe jako obiekt
+async function probeResult(page, i) {
+  const b64 = await page.evaluate(async (i) => {
+    const blob = lastResults[i].blob;
+    return await new Promise((res) => { const r = new FileReader(); r.onload = () => res(r.result.split(",")[1]); r.readAsDataURL(blob); });
+  }, i);
+  const file = path.join(mkdtempSync(path.join(tmpdir(), "plansze-")), "out");
+  writeFileSync(file, Buffer.from(b64, "base64"));
+  return JSON.parse(execFileSync("ffprobe", ["-v", "error", "-show_streams", "-show_format", "-of", "json", file]).toString());
+}
 const near = (v, lo, hi, what) => assert.ok(v >= lo && v <= hi, `${what} = ${v}, oczekiwano ${lo}…${hi}`);
 
 export default {
@@ -153,5 +167,62 @@ export default {
     assert.ok(r.sec, "brak sekcji Długość filmu");
     assert.ok(r.auto, "brak przełącznika Auto");
     assert.equal(r.min, "1");
+  },
+
+  // ---------------------------------------------------------------- Task 4: eksport MP4
+  async export_mp4(page, { importFixture }) {
+    const vid = await importFixture(page);
+    const ph = await importFixture(page, "photo.jpg");
+    const names = await page.evaluate(async (vid, ph) => {
+      S.boards[S.sel] = newBoard("split50");
+      const b = cur();
+      setPhoto(b, 0, vid); setPhoto(b, 1, ph);
+      b.trim = { [vid]: { a: 0.5, b: 2 } }; b.dur = 3;
+      exportWhich = "cur";
+      await runExport();
+      return lastResults.map((r) => r.name);
+    }, vid, ph);
+    assert.equal(names.length, 1);
+    assert.match(names[0], /\.mp4$/);
+    const pr = await probeResult(page, 0);
+    const v = pr.streams.find((x) => x.codec_type === "video");
+    assert.ok(v, "brak strumienia wideo");
+    assert.equal(v.width, 1080);
+    assert.equal(v.height, 1440);
+    assert.ok(!pr.streams.some((x) => x.codec_type === "audio"), "jest dźwięk");
+    near(+pr.format.duration, 2.5, 3.5, "długość");
+    assert.ok(await page.$eval(".results video", (e) => !!e), "brak podglądu <video> w wynikach");
+  },
+
+  async export_mixed(page, { importFixture }) {
+    const vid = await importFixture(page);
+    const ph = await importFixture(page, "photo.jpg");
+    const names = await page.evaluate(async (vid, ph) => {
+      const a = newBoard("full"); setPhoto(a, 0, vid); a.dur = 1;
+      const b = newBoard("full"); setPhoto(b, 0, ph);
+      S.boards = [a, b]; S.sel = 0;
+      exportWhich = "all";
+      await runExport();
+      return lastResults.map((r) => r.name);
+    }, vid, ph);
+    assert.equal(names.length, 2);
+    assert.match(names[0], /\.mp4$/);
+    assert.match(names[1], /\.jpg$/);
+  },
+
+  async export_no_recorder(page, { importFixture }) {
+    const vid = await importFixture(page);
+    const ph = await importFixture(page, "photo.jpg");
+    const r = await page.evaluate(async (vid, ph) => {
+      window.MediaRecorder = undefined;
+      const a = newBoard("full"); setPhoto(a, 0, vid);
+      const b = newBoard("full"); setPhoto(b, 0, ph);
+      S.boards = [a, b]; S.sel = 0;
+      exportWhich = "all";
+      await runExport();
+      return { names: lastResults.map((x) => x.name), toast: $("#toast").textContent };
+    }, vid, ph);
+    assert.deepEqual(r.names.map((n) => n.split(".").pop()), ["jpg"]);
+    assert.match(r.toast, /nie umie zapisać filmu/);
   },
 };
