@@ -17,7 +17,8 @@ if (!BASE) {
   await new Promise((r) => setTimeout(r, 600));
 }
 
-const browser = await puppeteer.launch({
+// osobny Chrome na każdy test – headless potrafi paść po zamknięciu kontekstu z grającym filmem
+const launch = () => puppeteer.launch({
   executablePath: "/Applications/Google Chrome.app/Contents/MacOS/Google Chrome",
   headless: true,
   args: ["--autoplay-policy=no-user-gesture-required"],
@@ -46,6 +47,7 @@ const helpers = {
 let pass = 0, fail = 0;
 for (const [name, fn] of Object.entries(tests)) {
   if (only && name !== only) continue;
+  const browser = await launch();
   const ctx = await browser.createBrowserContext();
   const t0 = Date.now();
   try {
@@ -55,9 +57,8 @@ for (const [name, fn] of Object.entries(tests)) {
     pass++; console.log(`PASS ${name} (${Date.now() - t0} ms)`);
   } catch (e) {
     fail++; console.log(`FAIL ${name}: ${e.message.split("\n").slice(0, 6).join("\n  ")}`);
-  } finally { await ctx.close(); }
+  } finally { await browser.close().catch(() => {}); }
 }
-await browser.close();
 if (server) server.kill();
 console.log(`\n${pass} passed, ${fail} failed`);
 process.exit(fail ? 1 : 0);

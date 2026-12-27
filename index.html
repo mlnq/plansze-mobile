@@ -491,7 +491,7 @@ function staggerFit(W, H, g, m, cells) {
 function newBoard(key) {
   const t = TPL[key];
   return { tpl: key, photos: [], gap: t.gap, margin: t.margin, crop: {}, bw: false,
-    radius: DEFAULT_RADIUS[key] || 0, variant: 0, flip: false, spread: null };
+    radius: DEFAULT_RADIUS[key] || 0, variant: 0, flip: false, spread: null, trim: {}, dur: null };
 }
 
 function setPhoto(board, idx, id) {
@@ -699,7 +699,7 @@ function afterChange(sync = true) {
 }
 
 // plansze rozciągnięte (panorama): części mają wspólne zdjęcia i ustawienia
-const SPREAD_KEYS = ["tpl", "photos", "crop", "gap", "margin", "radius", "bw", "variant", "flip"];
+const SPREAD_KEYS = ["tpl", "photos", "crop", "gap", "margin", "radius", "bw", "variant", "flip", "trim", "dur"];
 function spreadParts(b) {
   const sp = b && b.spread;
   return sp ? S.boards.filter((x) => x.spread && x.spread.id === sp.id) : [b];
@@ -843,6 +843,14 @@ function dropVideo(id) {
 }
 const trimOf = (b, id) => (b.trim && b.trim[id]) || { a: 0, b: S.vdur[id] || 0 };
 const boardVideos = (b) => [...new Set(safeSlots(b).filter((x) => x.path && isVideo(x.path)).map((x) => x.path))];
+const MIN_DUR = 1, MAX_DUR = 60;   // 60 s = limit Instagrama na slajd karuzeli
+// długość filmu z planszy w sekundach (0 = plansza bez filmu); krótsze fragmenty się zapętlają
+function boardDuration(b) {
+  const ids = boardVideos(b);
+  if (!ids.length) return 0;
+  const auto = Math.max(...ids.map((id) => { const t = trimOf(b, id); return t.b - t.a; }));
+  return clamp(b.dur ?? auto, MIN_DUR, MAX_DUR);
+}
 function syncPreviewVideos() {
   const want = new Set(document.hidden ? [] : boardVideos(cur()));
   for (const [id, v] of vidCache) if (!want.has(id)) { v.pause(); if (vidCache.size > VID_MAX) dropVideo(id); }
@@ -1645,6 +1653,7 @@ function renderBar() {
     bar.append(
       h("button", { onclick: () => { ui.swap = sel.key; renderAll(); } }, "⇄ Zamień"),
       h("button", { onclick: () => openLibrary({ slot: sel, replace: true }) }, "Podmień"),
+      isVideo(sel.path) ? h("button", { onclick: () => openTrim(sel.path) }, "✂ Przytnij") : null,
       sel.pi != null ? h("button", { class: "danger", onclick: () => { change(() => removeFromSlot(sel)); ui.selKey = null; renderAll(); } }, "Zdejmij") : null,
       (sel.z !== 1 || sel.dx || sel.dy) ? h("button", { onclick: () => change(() => { delete b.crop[sel.key]; }) }, "Reset kadru") : null);
   } else if (FREE_TPL.has(b.tpl) && b.photos.some(Boolean)) {
@@ -1840,11 +1849,52 @@ async function removeSelected() {
       while (b.photos.length && b.photos[b.photos.length - 1] == null) b.photos.pop();
       if (FREE_TPL.has(b.tpl)) b.photos = b.photos.filter(Boolean);
       for (const k of Object.keys(b.crop)) if (set.has(k.split("|")[1])) delete b.crop[k];
+      if (b.trim) for (const id of ids) delete b.trim[id];
     }
+    for (const id of ids) { delete S.kinds[id]; delete S.vdur[id]; }
   });
+  for (const id of ids) dropVideo(id);
   ui.libSel = new Set();
   renderLibrary();
   // pliki usuwane z pamięci telefonu dopiero, gdy nie da się ich już przywrócić przez „Cofnij”
+}
+
+// --- przycinanie filmu (podgląd planszy widać nad arkuszem podczas przesuwania suwaka)
+const TRIM_MIN = 0.3;
+function openTrim(id) {
+  const b = cur(), dur = S.vdur[id] || 0;
+  const t0 = trimOf(b, id);
+  const len = h("p", { class: "hint" });
+  const showLen = (t) => { len.textContent = `Fragment ${t.a.toFixed(1)}–${t.b.toFixed(1)} s · ${(t.b - t.a).toFixed(1)} s z ${dur.toFixed(1)} s`; };
+  const setT = (fn) => {
+    const t = { ...trimOf(cur(), id) };
+    fn(t);
+    cur().trim = { ...(cur().trim || {}), [id]: t };
+    showLen(t);
+    return t;
+  };
+  const seek = (time) => { const v = vidCache.get(id); if (v && v.src) v.currentTime = time; };
+  showLen(t0);
+  openSheet("trim", "Przytnij film", [
+    h("p", { class: "hint", style: "margin-top:0" }, S.names[id] || ""),
+    h("div", { class: "card" },
+      sliderRow("Od", t0.a.toFixed(1), 0, dur.toFixed(1), (n) => { const t = setT((t) => { t.a = Math.min(n, t.b - TRIM_MIN); }); seek(t.a); }, 0.1),
+      sliderRow("Do", t0.b.toFixed(1), 0, dur.toFixed(1), (n) => { const t = setT((t) => { t.b = Math.max(n, t.a + TRIM_MIN); }); seek(Math.max(t.a, t.b - 0.5)); }, 0.1)),
+    len,
+    h("div", { class: "btns", style: "margin-top:10px" },
+      h("button", { onclick: () => { change(() => { const b2 = cur(); if (b2.trim) delete b2.trim[id]; }); openTrim(id); } }, "Cały film")),
+  ]);
+}
+function durationSection(b) {
+  if (!boardVideos(b).length) return [];
+  const auto = b.dur == null;
+  return [
+    h("div", { class: "sec" }, "Długość filmu"),
+    h("div", { class: "card" },
+      switchRow(`Auto – najdłuższy fragment`, auto, () => change(() => { b.dur = auto ? Math.round(boardDuration(b)) : null; })),
+      sliderRow("Sekundy", Math.round(boardDuration(b)), MIN_DUR, MAX_DUR, (n) => (b.dur = n))),
+    h("p", { class: "hint" }, "Krótsze filmy zapętlają się do końca planszy. Instagram przyjmuje do 60 s."),
+  ];
 }
 
 // --- ustawienia planszy
@@ -1877,6 +1927,7 @@ function renderBoardSheet() {
     h("div", { class: "btns", style: "margin-top:10px" },
       h("button", { onclick: () => change(() => { const t = TPL[b.tpl]; b.gap = t.gap; b.margin = t.margin; b.radius = DEFAULT_RADIUS[b.tpl] || 0; }) }, "Domyślne szablonu"),
       h("button", { onclick: () => change(() => { b.crop = {}; }) }, "Reset kadrów")),
+    ...durationSection(b),
     h("div", { class: "sec" }, "Zdjęcia"),
     h("div", { class: "btns" },
       h("button", { onclick: () => { closeSheet(); openLibrary({ board: true }); } }, "Dodaj na planszę"),

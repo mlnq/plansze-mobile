@@ -80,4 +80,78 @@ export default {
     await wait(300);
     assert.equal(await page.evaluate((id) => videoEl(id).paused, id), true, "film gra na innej planszy");
   },
+
+  // ---------------------------------------------------------------- Task 3: przycinanie i długość
+  async duration_rules(page, { importFixture }) {
+    const id = await importFixture(page);
+    await placeOn(page, id);
+    const r = await page.evaluate((id) => {
+      const b = cur(), out = {};
+      out.auto = boardDuration(b);
+      b.trim = { [id]: { a: 0, b: 0.3 } }; out.short = boardDuration(b);
+      b.dur = 90; out.over = boardDuration(b);
+      b.dur = 10; out.fixed = boardDuration(b);
+      out.none = boardDuration(newBoard("grid4"));
+      out.keys = "trim" in newBoard("full") && "dur" in newBoard("full") && SPREAD_KEYS.includes("trim") && SPREAD_KEYS.includes("dur");
+      return out;
+    }, id);
+    near(r.auto, 3.9, 4.1, "auto");
+    assert.equal(r.short, 1);
+    assert.equal(r.over, 60);
+    assert.equal(r.fixed, 10);
+    assert.equal(r.none, 0);
+    assert.ok(r.keys, "newBoard/SPREAD_KEYS bez trim/dur");
+  },
+
+  async trim_follows_swap(page, { importFixture }) {
+    const vid = await importFixture(page);
+    const ph = await importFixture(page, "photo.jpg");
+    const t = await page.evaluate((vid, ph) => {
+      S.boards[S.sel] = newBoard("grid4");
+      const b = cur();
+      setPhoto(b, 0, vid); setPhoto(b, 1, ph);
+      b.trim = { [vid]: { a: 1, b: 2 } };
+      const sl = safeSlots(b);
+      swapSlots(sl.find((x) => x.pi === 0), sl.find((x) => x.pi === 1));
+      return { t: trimOf(b, vid), at1: b.photos[1] === vid };
+    }, vid, ph);
+    assert.ok(t.at1, "zamiana nie przeniosła filmu");
+    assert.deepEqual(t.t, { a: 1, b: 2 });
+  },
+
+  async trim_ui(page, { importFixture }) {
+    const vid = await importFixture(page);
+    const ph = await importFixture(page, "photo.jpg");
+    await page.evaluate((vid, ph) => {
+      S.boards[S.sel] = newBoard("split50");
+      setPhoto(cur(), 0, vid); setPhoto(cur(), 1, ph);
+      ui.selKey = safeSlots(cur()).find((x) => x.path === ph).key; renderAll();
+    }, vid, ph);
+    const barPhoto = await page.$eval("#bar", (e) => e.textContent);
+    assert.ok(!barPhoto.includes("Przytnij"), "Przytnij przy zdjęciu");
+    await page.evaluate((vid) => { ui.selKey = safeSlots(cur()).find((x) => x.path === vid).key; renderAll(); }, vid);
+    const clicked = await page.evaluate(() => {
+      const btn = [...document.querySelectorAll("#bar button")].find((b) => b.textContent.includes("✂ Przytnij"));
+      if (!btn) return false;
+      btn.click(); return true;
+    });
+    assert.ok(clicked, "brak przycisku ✂ Przytnij");
+    assert.equal(await page.$eval("#sheetTitle", (e) => e.textContent), "Przytnij film");
+    assert.equal(await page.$$eval("#sheetBody input[type=range]", (l) => l.length), 2);
+  },
+
+  async duration_ui(page, { importFixture }) {
+    const vid = await importFixture(page);
+    await page.evaluate(() => { S.boards[S.sel] = newBoard("grid4"); renderAll(); openSheet("board", "Plansza", []); renderBoardSheet(); });
+    assert.ok(!(await page.$eval("#sheetBody", (e) => e.textContent)).includes("Długość filmu"), "sekcja przy planszy bez filmu");
+    await page.evaluate((vid) => { setPhoto(cur(), 0, vid); renderAll(); }, vid);
+    const r = await page.evaluate(() => {
+      const t = $("#sheetBody").textContent;
+      const range = [...document.querySelectorAll("#sheetBody input[type=range]")].find((i) => i.max === "60");
+      return { sec: t.includes("Długość filmu"), auto: t.includes("Auto"), min: range && range.min };
+    });
+    assert.ok(r.sec, "brak sekcji Długość filmu");
+    assert.ok(r.auto, "brak przełącznika Auto");
+    assert.equal(r.min, "1");
+  },
 };
